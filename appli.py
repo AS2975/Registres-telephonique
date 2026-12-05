@@ -1,7 +1,6 @@
-"""Registre Téléphonique - application Kivy pour Android (et PC).
-
+"""Registre Telephonique - application Kivy pour Android (et PC).
 Fonctions : ajouter, modifier, supprimer, rechercher, favoris, appeler.
-Les données sont stockées dans une base SQLite locale.
+Les donnees sont stockees dans une base SQLite locale.
 """
 import os
 import sqlite3
@@ -13,6 +12,7 @@ from kivy.lang import Builder
 from kivy.metrics import dp
 from kivy.properties import BooleanProperty, ListProperty, NumericProperty, StringProperty
 from kivy.uix.boxlayout import BoxLayout
+from kivy.uix.button import Button
 from kivy.uix.popup import Popup
 from kivy.utils import platform
 
@@ -21,10 +21,9 @@ Window.clearcolor = (0.96, 0.97, 0.99, 1)
 KV = """
 #:import hex kivy.utils.get_color_from_hex
 
-<RoundButton@Button>:
+<RoundButton>:
     background_normal: ''
     background_color: 0, 0, 0, 0
-    bg: hex('#3F51B5')
     color: 1, 1, 1, 1
     bold: True
     canvas.before:
@@ -239,6 +238,10 @@ COULEURS = [
 ]
 
 
+class RoundButton(Button):
+    bg = ListProperty([0.25, 0.32, 0.71, 1])
+
+
 class ContactCard(BoxLayout):
     cid = NumericProperty(0)
     nom = StringProperty("")
@@ -313,7 +316,6 @@ class RegistreApp(App):
         requete += " ORDER BY nom COLLATE NOCASE"
         lignes = self.db.execute(requete).fetchall()
         self.total = self.db.execute("SELECT COUNT(*) FROM contacts").fetchone()[0]
-
         liste = self.racine.ids.liste
         liste.clear_widgets()
         for cid, nom, numero, favori in lignes:
@@ -367,7 +369,7 @@ class RegistreApp(App):
         self.rafraichir()
 
     def appeler(self, numero):
-        """Ouvre le composeur du téléphone avec le numéro (aucune permission requise)."""
+        """Ouvre le composeur du telephone avec le numero (aucune permission requise)."""
         if platform != "android":
             print(f"[Simulation] Appel de {numero}")
             return
