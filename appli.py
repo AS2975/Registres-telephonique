@@ -236,7 +236,7 @@ KV = """
     ChampTexte:
         id: champ_nom
         text: root.nom
-        hint_text: 'Ex. Marie Dupont'
+        hint_text: 'Ex. Assiklé Hiphrani'
     Label:
         text: 'Numéro de téléphone'
         size_hint_y: None
@@ -249,7 +249,7 @@ KV = """
     ChampNumero:
         id: champ_num
         text: root.numero
-        hint_text: 'Ex. 06 12 34 56 78'
+        hint_text: 'Ex. 677 16 46 46'
         input_type: 'tel'
     Label:
         id: erreur
