@@ -28,20 +28,86 @@ jobs:
         run: |
           pip install pillow
           python - <<'PYEOF'
+          import re
           from PIL import Image, ImageDraw
 
-          S = 1024
+          Z = 4                      # surechantillonnage : on dessine en grand puis on reduit
+          S = 1024 * Z
           C1, C2 = (92, 107, 192), (40, 53, 147)
+
+          # combine telephonique (trace vectoriel d'un seul tenant)
+          COMBINE = ("M6.62 10.79c1.44 2.83 3.76 5.14 6.59 6.59l2.2-2.2c.27-.27.67-.36 1.02-.24 "
+                     "1.12.37 2.33.57 3.57.57.55 0 1 .45 1 1V20c0 .55-.45 1-1 1-9.39 0-17-7.61-17-17 "
+                     "0-.55.45-1 1-1h3.5c.55 0 1 .45 1 1 0 1.25.2 2.45.57 3.57.11.35.03.74-.25 1.02l-2.2 2.2z")
+
+
+          def points_du_trace(d, pas=40):
+              t = re.findall(r"[MmLlHhVvCcZz]|[-+]?(?:\d*\.\d+|\d+\.?)", d)
+              i, cmd, x, y, sx, sy, pts = 0, None, 0.0, 0.0, 0.0, 0.0, []
+
+              def n():
+                  nonlocal i
+                  v = float(t[i])
+                  i += 1
+                  return v
+
+              while i < len(t):
+                  if t[i].isalpha():
+                      cmd = t[i]
+                      i += 1
+                      if cmd in "Zz":
+                          x, y = sx, sy
+                          continue
+                  if cmd in "Mm":
+                      a, b = n(), n()
+                      x, y = (x + a, y + b) if cmd == "m" else (a, b)
+                      sx, sy = x, y
+                      pts.append((x, y))
+                      cmd = "l" if cmd == "m" else "L"
+                  elif cmd in "Ll":
+                      a, b = n(), n()
+                      x, y = (x + a, y + b) if cmd == "l" else (a, b)
+                      pts.append((x, y))
+                  elif cmd in "Hh":
+                      a = n()
+                      x = x + a if cmd == "h" else a
+                      pts.append((x, y))
+                  elif cmd in "Vv":
+                      b = n()
+                      y = y + b if cmd == "v" else b
+                      pts.append((x, y))
+                  elif cmd in "Cc":
+                      v = [n() for _ in range(6)]
+                      if cmd == "c":
+                          p1 = (x + v[0], y + v[1])
+                          p2 = (x + v[2], y + v[3])
+                          p3 = (x + v[4], y + v[5])
+                      else:
+                          p1, p2, p3 = (v[0], v[1]), (v[2], v[3]), (v[4], v[5])
+                      for k in range(1, pas + 1):
+                          u = k / pas
+                          a = (1 - u) ** 3
+                          b = 3 * (1 - u) ** 2 * u
+                          c = 3 * (1 - u) * u ** 2
+                          e = u ** 3
+                          pts.append((a * x + b * p1[0] + c * p2[0] + e * p3[0],
+                                      a * y + b * p1[1] + c * p2[1] + e * p3[1]))
+                      x, y = p3
+              return pts
 
 
           def fond():
               img = Image.new("RGBA", (S, S))
               d = ImageDraw.Draw(img)
               for y in range(S):
-                  t = y / (S - 1)
-                  c = tuple(int(C1[i] + (C2[i] - C1[i]) * t) for i in range(3)) + (255,)
+                  u = y / (S - 1)
+                  c = tuple(int(C1[i] + (C2[i] - C1[i]) * u) for i in range(3)) + (255,)
                   d.line([(0, y), (S, y)], fill=c)
               return img
+
+
+          def R(d, x0, y0, x1, y1, r, col):
+              d.rounded_rectangle((x0 * Z, y0 * Z, x1 * Z, y1 * Z), r * Z, fill=col)
 
 
           def logo():
@@ -49,39 +115,20 @@ jobs:
               d = ImageDraw.Draw(calque)
               # onglets alphabetiques
               for (y0, y1, col) in [(290, 400, "#FFB300"), (430, 540, "#66BB6A"), (570, 680, "#EF5350")]:
-                  d.rounded_rectangle((650, y0, 790, y1), 36, fill=col)
-              # pages
-              d.rounded_rectangle((265, 190, 745, 840), 46, fill="#C5CAE9")
-              # reliure
-              d.rounded_rectangle((235, 170, 340, 860), 46, fill="#1A237E")
-              # couverture
-              d.rounded_rectangle((290, 170, 720, 860), 46, fill="#FFFFFF")
-              # trous de la reliure
-              for y in (300, 420, 540, 660, 780):
-                  d.ellipse((262, y - 22, 306, y + 22), fill="#C5CAE9")
+                  R(d, 650, y0, 790, y1, 36, col)
+              R(d, 265, 190, 745, 840, 46, "#C5CAE9")      # pages
+              R(d, 235, 170, 340, 860, 46, "#1A237E")      # reliure
+              R(d, 290, 170, 720, 860, 46, "#FFFFFF")      # couverture
+              for y in (300, 420, 540, 660, 780):          # anneaux de la reliure
+                  d.ellipse((262 * Z, (y - 22) * Z, 306 * Z, (y + 22) * Z), fill="#C5CAE9")
+              # pastille claire derriere le combine
+              cx, cy, r = 515, 515, 190
+              d.ellipse(((cx - r) * Z, (cy - r) * Z, (cx + r) * Z, (cy + r) * Z), fill="#E8EAF6")
               # combine telephonique
-              comb = Image.new("RGBA", (S, S), (0, 0, 0, 0))
-              c = ImageDraw.Draw(comb)
-              k = 17.0
-              ox, oy = 512 - 12 * k, 512 - 12 * k
-
-              def P(x, y):
-                  return (ox + x * k, oy + y * k)
-
-              col = "#3F51B5"
-              cx, cy = P(13.2, 10.8)
-              rm, w = 7.3 * k, 5.2 * k
-              c.arc((cx - rm, cy - rm, cx + rm, cy + rm), 88, 182, fill=col, width=int(w))
-              x0, y0 = P(2.6, 2.6)
-              x1, y1 = P(9.4, 11.0)
-              c.rounded_rectangle((x0, y0, x1, y1), 2.0 * k, fill=col)
-              x0, y0 = P(13.0, 14.6)
-              x1, y1 = P(21.4, 21.4)
-              c.rounded_rectangle((x0, y0, x1, y1), 2.0 * k, fill=col)
-              # bouts arrondis de la poignee
-              for (px, py) in [(cx - rm, cy), (cx, cy + rm)]:
-                  c.ellipse((px - w / 2, py - w / 2, px + w / 2, py + w / 2), fill=col)
-              calque.alpha_composite(comb)
+              k = 13.5
+              ox, oy = cx - 12 * k, cy - 12 * k
+              poly = [((ox + px * k) * Z, (oy + py * k) * Z) for (px, py) in points_du_trace(COMBINE)]
+              d.polygon(poly, fill="#3F51B5")
               return calque
 
 
@@ -93,25 +140,26 @@ jobs:
               return out
 
 
+          def sortie(img, nom, taille=512):
+              img.resize((taille, taille), Image.LANCZOS).save(nom)
+
+
           bg = fond()
           lg = logo()
 
-          # icone complete (coins arrondis)
           icone = bg.copy()
           icone.alpha_composite(centre(lg, 0.86))
           masque = Image.new("L", (S, S), 0)
-          ImageDraw.Draw(masque).rounded_rectangle((0, 0, S - 1, S - 1), 230, fill=255)
+          ImageDraw.Draw(masque).rounded_rectangle((0, 0, S - 1, S - 1), 230 * Z, fill=255)
           icone.putalpha(masque)
-          icone.resize((512, 512), Image.LANCZOS).save("icon.png")
+          sortie(icone, "icon.png")
 
-          # icone adaptative Android
-          bg.resize((512, 512), Image.LANCZOS).save("icon_bg.png")
-          centre(lg, 0.62).resize((512, 512), Image.LANCZOS).save("icon_fg.png")
+          sortie(bg, "icon_bg.png")
+          sortie(centre(lg, 0.62), "icon_fg.png")
 
-          # ecran de demarrage
           pre = Image.new("RGBA", (S, S), C2 + (255,))
           pre.alpha_composite(centre(lg, 0.7))
-          pre.resize((512, 512), Image.LANCZOS).save("presplash.png")
+          sortie(pre, "presplash.png")
           print("ok")
           PYEOF
       - name: Compiler l'APK
