@@ -48,7 +48,7 @@ KV = """
 <ChampTexte>:
     multiline: False
     size_hint_y: None
-    height: dp(48)
+    height: max(dp(48), self.line_height + dp(28))
     padding: dp(14), dp(14)
     background_normal: ''
     background_active: ''
