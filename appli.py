@@ -1,4 +1,3 @@
-
 """Registre Telephonique - application Kivy pour Android (et PC).
 Fonctions : ajouter, modifier, supprimer, rechercher, favoris, appeler.
 Les donnees sont stockees dans une base SQLite locale.
@@ -52,18 +51,11 @@ KV = """
     padding: dp(14), dp(14)
     background_normal: ''
     background_active: ''
-    background_color: 0, 0, 0, 0
+    background_color: self.fond
     foreground_color: .1, .1, .15, 1
     hint_text_color: .55, .57, .65, 1
     cursor_color: hex('#3F51B5')
     font_size: sp(16)
-    canvas.before:
-        Color:
-            rgba: self.fond
-        RoundedRectangle:
-            pos: self.pos
-            size: self.size
-            radius: [dp(14)]
 
 <ContactCard>:
     size_hint_y: None
@@ -501,6 +493,3 @@ class RegistreApp(App):
 
 if __name__ == "__main__":
     RegistreApp().run()
-        
-
-    
