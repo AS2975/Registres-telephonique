@@ -384,3 +384,8 @@ class RegistreApp(App):
 
 if __name__ == "__main__":
     RegistreApp().run()
+
+    
+    
+            
+    
