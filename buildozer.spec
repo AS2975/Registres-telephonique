@@ -9,6 +9,12 @@ requirements = python3==3.11.5,hostpython3==3.11.5,kivy==2.3.0,pyjnius,sqlite3
 orientation = portrait
 fullscreen = 0
 
+icon.filename = %(source.dir)s/icon.png
+icon.adaptive_foreground.filename = %(source.dir)s/icon_fg.png
+icon.adaptive_background.filename = %(source.dir)s/icon_bg.png
+presplash.filename = %(source.dir)s/presplash.png
+android.presplash_color = #283593
+
 android.api = 34
 android.minapi = 21
 android.ndk = 25b
