@@ -24,9 +24,98 @@ jobs:
         run: |
           pip install --upgrade pip
           pip install buildozer cython==0.29.36
+      - name: Creer l'icone
+        run: |
+          pip install pillow
+          python - <<'PYEOF'
+          from PIL import Image, ImageDraw
+
+          S = 1024
+          C1, C2 = (92, 107, 192), (40, 53, 147)
+
+
+          def fond():
+              img = Image.new("RGBA", (S, S))
+              d = ImageDraw.Draw(img)
+              for y in range(S):
+                  t = y / (S - 1)
+                  c = tuple(int(C1[i] + (C2[i] - C1[i]) * t) for i in range(3)) + (255,)
+                  d.line([(0, y), (S, y)], fill=c)
+              return img
+
+
+          def logo():
+              calque = Image.new("RGBA", (S, S), (0, 0, 0, 0))
+              d = ImageDraw.Draw(calque)
+              # onglets alphabetiques
+              for (y0, y1, col) in [(290, 400, "#FFB300"), (430, 540, "#66BB6A"), (570, 680, "#EF5350")]:
+                  d.rounded_rectangle((650, y0, 790, y1), 36, fill=col)
+              # pages
+              d.rounded_rectangle((265, 190, 745, 840), 46, fill="#C5CAE9")
+              # reliure
+              d.rounded_rectangle((235, 170, 340, 860), 46, fill="#1A237E")
+              # couverture
+              d.rounded_rectangle((290, 170, 720, 860), 46, fill="#FFFFFF")
+              # trous de la reliure
+              for y in (300, 420, 540, 660, 780):
+                  d.ellipse((262, y - 22, 306, y + 22), fill="#C5CAE9")
+              # combine telephonique
+              comb = Image.new("RGBA", (S, S), (0, 0, 0, 0))
+              c = ImageDraw.Draw(comb)
+              k = 17.0
+              ox, oy = 512 - 12 * k, 512 - 12 * k
+
+              def P(x, y):
+                  return (ox + x * k, oy + y * k)
+
+              col = "#3F51B5"
+              cx, cy = P(13.2, 10.8)
+              rm, w = 7.3 * k, 5.2 * k
+              c.arc((cx - rm, cy - rm, cx + rm, cy + rm), 88, 182, fill=col, width=int(w))
+              x0, y0 = P(2.6, 2.6)
+              x1, y1 = P(9.4, 11.0)
+              c.rounded_rectangle((x0, y0, x1, y1), 2.0 * k, fill=col)
+              x0, y0 = P(13.0, 14.6)
+              x1, y1 = P(21.4, 21.4)
+              c.rounded_rectangle((x0, y0, x1, y1), 2.0 * k, fill=col)
+              # bouts arrondis de la poignee
+              for (px, py) in [(cx - rm, cy), (cx, cy + rm)]:
+                  c.ellipse((px - w / 2, py - w / 2, px + w / 2, py + w / 2), fill=col)
+              calque.alpha_composite(comb)
+              return calque
+
+
+          def centre(img, echelle):
+              n = int(S * echelle)
+              p = img.resize((n, n), Image.LANCZOS)
+              out = Image.new("RGBA", (S, S), (0, 0, 0, 0))
+              out.alpha_composite(p, ((S - n) // 2, (S - n) // 2))
+              return out
+
+
+          bg = fond()
+          lg = logo()
+
+          # icone complete (coins arrondis)
+          icone = bg.copy()
+          icone.alpha_composite(centre(lg, 0.86))
+          masque = Image.new("L", (S, S), 0)
+          ImageDraw.Draw(masque).rounded_rectangle((0, 0, S - 1, S - 1), 230, fill=255)
+          icone.putalpha(masque)
+          icone.resize((512, 512), Image.LANCZOS).save("icon.png")
+
+          # icone adaptative Android
+          bg.resize((512, 512), Image.LANCZOS).save("icon_bg.png")
+          centre(lg, 0.62).resize((512, 512), Image.LANCZOS).save("icon_fg.png")
+
+          # ecran de demarrage
+          pre = Image.new("RGBA", (S, S), C2 + (255,))
+          pre.alpha_composite(centre(lg, 0.7))
+          pre.resize((512, 512), Image.LANCZOS).save("presplash.png")
+          print("ok")
+          PYEOF
       - name: Compiler l'APK
         run: |
-          java -version
           buildozer android debug > first.log 2>&1 || true
           SDK=$HOME/.buildozer/android/platform/android-sdk
           yes | $SDK/tools/bin/sdkmanager --sdk_root=$SDK --licenses || true
