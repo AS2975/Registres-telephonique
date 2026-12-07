@@ -18,7 +18,7 @@ android.presplash_color = #283593
 android.api = 34
 android.minapi = 21
 android.ndk = 25b
-android.archs = arm64-v8a
+android.archs = arm64-v8a, x86_64
 android.accept_sdk_license = True
 android.permissions =
 
