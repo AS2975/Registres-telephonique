@@ -1,4 +1,4 @@
-    """Registre Telephonique - application Kivy pour Android (et PC).
+"""Registre Telephonique - application Kivy pour Android (et PC).
 Fonctions : ajouter, modifier, supprimer, rechercher, favoris, appeler,
 exporter et importer les contacts (pour les transferer sur un autre appareil).
 Les donnees sont stockees dans une base SQLite locale.
@@ -6,6 +6,7 @@ Les donnees sont stockees dans une base SQLite locale.
 import math
 import os
 import sqlite3
+import string
 
 from kivy.app import App
 from kivy.clock import Clock
@@ -26,7 +27,8 @@ from kivy.uix.textinput import TextInput
 from kivy.uix.widget import Widget
 from kivy.utils import platform
 
-Window.clearcolor = (0.957, 0.965, 0.984, 1)
+# Palette douce : Blanc et Bleu ciel (sans couleurs trop flashy)
+Window.clearcolor = (0.957, 0.973, 0.988, 1)  # Blanc très légèrement bleu ciel
 
 KV = """
 #:import hex kivy.utils.get_color_from_hex
@@ -37,10 +39,10 @@ KV = """
     background_color: 0, 0, 0, 0
     color: 1, 1, 1, 1
     bold: True
-    font_size: sp(14)
+    font_size: sp(13)
     canvas.before:
         Color:
-            rgba: self.bg if self.state == 'normal' else [c * 0.8 for c in self.bg]
+            rgba: self.bg if self.state == 'normal' else [c * 0.88 for c in self.bg[:3]] + [1]
         RoundedRectangle:
             pos: self.pos
             size: self.size
@@ -49,42 +51,63 @@ KV = """
 <ChampTexte>:
     multiline: False
     size_hint_y: None
-    height: max(dp(48), self.line_height + dp(28))
-    padding: dp(14), dp(14)
+    height: max(dp(46), self.line_height + dp(24))
+    padding: dp(14), dp(12)
     background_normal: ''
     background_active: ''
     background_color: self.fond
-    foreground_color: .1, .1, .15, 1
-    hint_text_color: .55, .57, .65, 1
-    cursor_color: hex('#3F51B5')
-    font_size: sp(16)
+    foreground_color: .13, .18, .24, 1
+    hint_text_color: .52, .60, .68, 1
+    cursor_color: hex('#3898EC')
+    font_size: sp(15)
+
+<SectionLettre>:
+    size_hint_y: None
+    height: dp(28)
+    padding: dp(8), dp(2)
+    bold: True
+    font_size: sp(14)
+    color: hex('#2B82D9')
+    halign: 'left'
+    valign: 'middle'
+    text_size: self.size
+
+<IndexLettre>:
+    size_hint_y: 1
+    font_size: sp(10)
+    bold: True
+    color: hex('#2B82D9')
+    background_normal: ''
+    background_down: ''
+    background_color: 0, 0, 0, 0
+    padding: 0, 0
 
 <ContactCard>:
     size_hint_y: None
-    height: dp(80)
+    height: dp(74)
     padding: dp(12), dp(8)
     spacing: dp(10)
     canvas.before:
         Color:
-            rgba: 0, 0, 0, .06
+            rgba: hex('#3898EC') if root.state == 'down' else (0.18, 0.45, 0.72, .05)
         RoundedRectangle:
-            pos: self.x, self.y - dp(2)
+            pos: self.x, self.y - dp(1.5)
             size: self.width, self.height
-            radius: [dp(18)]
+            radius: [dp(16)]
         Color:
-            rgba: 1, 1, 1, 1
+            rgba: hex('#EEF6FD') if root.state == 'down' else (1, 1, 1, 1)
         RoundedRectangle:
             pos: self.pos
             size: self.size
-            radius: [dp(18)]
+            radius: [dp(16)]
     Label:
         text: root.initiale
         size_hint: None, None
-        size: dp(50), dp(50)
+        size: dp(46), dp(46)
         pos_hint: {'center_y': .5}
         bold: True
-        font_size: sp(21)
-        color: 1, 1, 1, 1
+        font_size: sp(19)
+        color: hex('#2577C7')
         canvas.before:
             Color:
                 rgba: root.couleur
@@ -97,8 +120,8 @@ KV = """
         Label:
             text: root.nom
             bold: True
-            font_size: sp(17)
-            color: .1, .1, .2, 1
+            font_size: sp(16)
+            color: .12, .17, .23, 1
             halign: 'left'
             valign: 'bottom'
             text_size: self.size
@@ -106,60 +129,69 @@ KV = """
             shorten_from: 'right'
         Label:
             text: root.numero
-            font_size: sp(14)
-            color: .4, .42, .52, 1
+            font_size: sp(13.5)
+            color: .45, .53, .62, 1
             halign: 'left'
             valign: 'top'
             text_size: self.size
     Etoile:
         size_hint: None, None
-        size: dp(38), dp(38)
+        size: dp(36), dp(36)
         pos_hint: {'center_y': .5}
         actif: root.favori
         on_release: app.basculer_favori(root.cid)
     RoundButton:
         text: 'Appel'
         size_hint: None, None
-        size: dp(66), dp(40)
+        size: dp(62), dp(38)
         pos_hint: {'center_y': .5}
-        bg: hex('#43A047')
+        bg: hex('#4BA3E3')
         on_release: app.appeler(root.numero)
 
 <Racine>:
     BoxLayout:
         orientation: 'vertical'
-        spacing: dp(12)
+        spacing: dp(10)
+
+        # En-tête blanc / bleu ciel doux
         BoxLayout:
             orientation: 'vertical'
             size_hint_y: None
-            height: dp(112)
-            padding: dp(20), dp(14), dp(20), dp(12)
+            height: dp(96)
+            padding: dp(18), dp(14), dp(18), dp(8)
             canvas.before:
                 Color:
-                    rgba: hex('#3F51B5')
+                    rgba: 1, 1, 1, 1
                 RoundedRectangle:
                     pos: self.x, self.y
-                    size: self.width, self.height + dp(60)
-                    radius: [dp(28)]
+                    size: self.width, self.height + dp(20)
+                    radius: [0, 0, dp(24), dp(24)]
+                Color:
+                    rgba: .84, .92, .99, 1
+                Line:
+                    points: [self.x, self.y, self.right, self.y]
+                    width: dp(1)
             Label:
-                text: 'Registre Téléphonique'
+                text: 'Contacts'
                 bold: True
-                font_size: sp(22)
-                color: 1, 1, 1, 1
+                font_size: sp(24)
+                color: hex('#1E3A5F')
                 halign: 'left'
                 valign: 'bottom'
                 text_size: self.size
             Label:
                 text: ('Aucun contact' if app.total == 0 else str(int(app.total)) + (' contact' if app.total == 1 else ' contacts'))
-                font_size: sp(14)
-                color: 1, 1, 1, .8
+                font_size: sp(13.5)
+                color: hex('#4A78A6')
                 halign: 'left'
                 valign: 'top'
                 text_size: self.size
+
+        # Barre de recherche + bouton Favoris
         BoxLayout:
             size_hint_y: None
-            height: dp(48)
-            padding: dp(16), 0
+            height: dp(46)
+            padding: dp(14), 0
             spacing: dp(8)
             ChampTexte:
                 id: recherche
@@ -169,50 +201,76 @@ KV = """
             RoundButton:
                 text: 'Favoris' if not app.favoris_seuls else 'Tous'
                 size_hint_x: None
-                width: dp(90)
-                bg: hex('#FFB300') if not app.favoris_seuls else hex('#3F51B5')
+                width: dp(86)
+                bg: hex('#7BB9EC') if not app.favoris_seuls else hex('#2B82D9')
                 on_release: app.basculer_filtre_favoris()
+
+        # Boutons Exporter / Importer
         BoxLayout:
             size_hint_y: None
-            height: dp(40)
-            padding: dp(16), 0
+            height: dp(38)
+            padding: dp(14), 0
             spacing: dp(8)
             RoundButton:
                 text: 'Exporter'
-                bg: hex('#3F51B5')
+                bg: hex('#5AA6E5')
                 on_release: app.exporter()
             RoundButton:
                 text: 'Importer'
-                bg: hex('#00897B')
+                bg: hex('#76B9EE')
                 on_release: app.ouvrir_import()
-        ScrollView:
-            bar_width: dp(3)
+
+        # Zone centrale : Liste à gauche + Barre verticale A-Z à droite
+        BoxLayout:
+            orientation: 'horizontal'
+            ScrollView:
+                id: scroll_contacts
+                do_scroll_x: False
+                bar_width: dp(2)
+                bar_color: hex('#8EC5F2')
+                BoxLayout:
+                    id: liste
+                    orientation: 'vertical'
+                    size_hint_y: None
+                    height: self.minimum_height
+                    spacing: dp(8)
+                    padding: dp(14), dp(4), dp(6), dp(105)
+
+            # Barre alphabétique verticale à droite pour naviguer rapidement
             BoxLayout:
-                id: liste
+                id: index_alpha
                 orientation: 'vertical'
-                size_hint_y: None
-                height: self.minimum_height
-                spacing: dp(10)
-                padding: dp(16), dp(2), dp(16), dp(110)
+                size_hint_x: None
+                width: dp(24)
+                padding: 0, dp(4), dp(2), dp(72)
+                canvas.before:
+                    Color:
+                        rgba: .92, .96, 1, .65
+                    RoundedRectangle:
+                        pos: self.x, self.y + dp(68)
+                        size: self.width, max(0, self.height - dp(72))
+                        radius: [dp(10)]
+
+    # Bouton flottant '+' bleu ciel
     Button:
         text: '+'
-        font_size: sp(36)
+        font_size: sp(34)
         bold: True
         size_hint: None, None
-        size: dp(62), dp(62)
-        pos_hint: {'right': .95, 'y': .03}
+        size: dp(60), dp(60)
+        pos_hint: {'right': .92, 'y': .03}
         background_normal: ''
         background_down: ''
         background_color: 0, 0, 0, 0
         color: 1, 1, 1, 1
         canvas.before:
             Color:
-                rgba: 0, 0, 0, .15
+                rgba: .22, .55, .85, .20
             Ellipse:
-                pos: self.x - dp(1), self.y - dp(4)
+                pos: self.x - dp(1), self.y - dp(3)
                 size: self.width + dp(2), self.height + dp(2)
             Color:
-                rgba: hex('#FF7043') if self.state == 'normal' else hex('#E64A19')
+                rgba: hex('#3898EC') if self.state == 'normal' else hex('#2577C7')
             Ellipse:
                 pos: self.pos
                 size: self.size
@@ -228,26 +286,26 @@ KV = """
         RoundedRectangle:
             pos: self.pos
             size: self.size
-            radius: [dp(24)]
+            radius: [dp(22)]
     Label:
         text: root.titre
         bold: True
-        font_size: sp(20)
-        color: hex('#283593')
+        font_size: sp(19)
+        color: hex('#2577C7')
         size_hint_y: None
-        height: dp(36)
+        height: dp(34)
         halign: 'left'
         valign: 'middle'
         text_size: self.size
     Label:
         text: 'Nom complet'
         size_hint_y: None
-        height: dp(22)
+        height: dp(20)
         font_size: sp(13)
         halign: 'left'
         valign: 'middle'
         text_size: self.size
-        color: .35, .37, .47, 1
+        color: .38, .48, .58, 1
     ChampTexte:
         id: champ_nom
         text: root.nom
@@ -255,12 +313,12 @@ KV = """
     Label:
         text: 'Numéro de téléphone'
         size_hint_y: None
-        height: dp(22)
+        height: dp(20)
         font_size: sp(13)
         halign: 'left'
         valign: 'middle'
         text_size: self.size
-        color: .35, .37, .47, 1
+        color: .38, .48, .58, 1
     ChampNumero:
         id: champ_num
         text: root.numero
@@ -270,33 +328,34 @@ KV = """
         id: erreur
         text: ''
         font_size: sp(13)
-        color: .85, .15, .15, 1
+        color: .82, .22, .24, 1
         size_hint_y: None
-        height: dp(24)
+        height: dp(22)
     BoxLayout:
         size_hint_y: None
-        height: dp(48)
+        height: dp(46)
         spacing: dp(8)
         RoundButton:
             text: 'Supprimer'
-            bg: hex('#E53935')
+            bg: hex('#E57373')
             opacity: 1 if root.cid else 0
             disabled: not root.cid
             on_release: root.supprimer()
         RoundButton:
             text: 'Annuler'
-            bg: hex('#9E9E9E')
+            bg: hex('#90A4AE')
             on_release: root.fermer()
         RoundButton:
             text: 'Enregistrer'
-            bg: hex('#43A047')
+            bg: hex('#3898EC')
             on_release: root.enregistrer(champ_nom.text, champ_num.text)
 """
 
+# Nuances de bleu ciel et bleu glacier douces pour les avatars
 COULEURS = [
-    (0.25, 0.32, 0.71, 1), (0.26, 0.65, 0.96, 1), (0.40, 0.73, 0.42, 1),
-    (0.94, 0.33, 0.31, 1), (0.67, 0.28, 0.74, 1), (1.00, 0.60, 0.00, 1),
-    (0.15, 0.65, 0.60, 1),
+    (0.84, 0.93, 1.00, 1), (0.78, 0.90, 0.99, 1), (0.82, 0.95, 0.98, 1),
+    (0.76, 0.87, 0.98, 1), (0.86, 0.92, 0.99, 1), (0.79, 0.92, 0.96, 1),
+    (0.83, 0.89, 0.98, 1),
 ]
 
 # Premiere ligne du texte exporte (sert a reconnaitre le format).
@@ -334,11 +393,11 @@ def contacts_depuis_texte(texte):
 
 
 class RoundButton(Button):
-    bg = ListProperty([0.25, 0.32, 0.71, 1])
+    bg = ListProperty([0.35, 0.65, 0.90, 1])
 
 
 class ChampTexte(TextInput):
-    fond = ListProperty([0.94, 0.95, 0.98, 1])
+    fond = ListProperty([0.94, 0.97, 1.00, 1])
 
 
 class ChampNumero(ChampTexte):
@@ -348,6 +407,14 @@ class ChampNumero(ChampTexte):
 
 
 class ZoneTexte(ButtonBehavior, BoxLayout):
+    pass
+
+
+class SectionLettre(Label):
+    pass
+
+
+class IndexLettre(Button):
     pass
 
 
@@ -363,7 +430,7 @@ class Etoile(ButtonBehavior, Widget):
     def dessiner(self, *args):
         self.canvas.clear()
         cx, cy = self.center
-        r = min(self.width, self.height) * 0.46
+        r = min(self.width, self.height) * 0.45
         points = []
         for i in range(10):
             angle = math.pi / 2 + i * math.pi / 5
@@ -374,20 +441,20 @@ class Etoile(ButtonBehavior, Widget):
             sommets += [x, y, 0, 0]
         with self.canvas:
             if self.actif:
-                Color(1.0, 0.70, 0.0, 1)
+                Color(0.22, 0.60, 0.92, 1)  # Bleu ciel soutenu quand favori
             else:
-                Color(0.80, 0.82, 0.88, 1)
+                Color(0.78, 0.85, 0.92, 1)  # Gris-bleu doux sinon
             Mesh(vertices=sommets, indices=list(range(len(sommets) // 4)),
                  mode="triangle_fan")
 
 
-class ContactCard(BoxLayout):
+class ContactCard(ButtonBehavior, BoxLayout):
     cid = NumericProperty(0)
     nom = StringProperty("")
     numero = StringProperty("")
     favori = NumericProperty(0)
     initiale = StringProperty("?")
-    couleur = ListProperty([0.25, 0.32, 0.71, 1])
+    couleur = ListProperty([0.84, 0.93, 1.00, 1])
 
 
 class Racine(FloatLayout):
@@ -444,13 +511,31 @@ class RegistreApp(App):
             "favori INTEGER NOT NULL DEFAULT 0)"
         )
         self.db.commit()
-        self.fenetres = []  # fenetres ouvertes (pour le bouton Retour)
+        self.fenetres = []
+        self.sections = {}
         self.racine = Racine()
+        self._construire_index_alphabetique()
         Clock.schedule_once(lambda dt: self.rafraichir(), 0)
         return self.racine
 
+    def _construire_index_alphabetique(self):
+        """Remplit la barre verticale A-Z + # à droite."""
+        barre = self.racine.ids.index_alpha
+        barre.clear_widgets()
+        for lettre in list(string.ascii_uppercase) + ["#"]:
+            btn = IndexLettre(text=lettre)
+            btn.bind(on_release=lambda inst, l=lettre: self.aller_a_lettre(l))
+            barre.add_widget(btn)
+
+    def aller_a_lettre(self, lettre):
+        """Fait défiler la liste jusqu'à la lettre choisie dans la barre droite."""
+        cible = self.sections.get(lettre)
+        if cible is not None:
+            self.racine.ids.scroll_contacts.scroll_to(
+                cible, padding=dp(8), animate=True
+            )
+
     def on_start(self):
-        # Bouton Retour d'Android : ferme la fenetre ouverte au lieu de quitter.
         Window.bind(on_keyboard=self.touche_clavier)
 
     def touche_clavier(self, fenetre, touche, *args):
@@ -460,8 +545,6 @@ class RegistreApp(App):
         return False
 
     def on_pause(self):
-        # Indispensable : sans cela l'appli peut se fermer quand on part dans
-        # WhatsApp (Exporter) et il faut la relancer au retour.
         return True
 
     def on_resume(self):
@@ -475,7 +558,6 @@ class RegistreApp(App):
 
     # ---------- Fenetres ----------
     def afficher(self, fenetre):
-        """Ouvre une fenetre en gardant sa trace (pour le bouton Retour)."""
         self.fenetres.append(fenetre)
         fenetre.bind(on_dismiss=self.fenetre_fermee)
         fenetre.open()
@@ -485,23 +567,23 @@ class RegistreApp(App):
             self.fenetres.remove(fenetre)
 
     def message(self, titre, texte):
-        """Petite fenetre d'information avec un bouton OK."""
         contenu = BoxLayout(orientation="vertical", padding=dp(12), spacing=dp(12))
-        etiquette = Label(text=texte, halign="center", valign="middle")
+        etiquette = Label(text=texte, halign="center", valign="middle",
+                          color=(0.15, 0.22, 0.30, 1))
         etiquette.bind(size=lambda inst, taille: setattr(inst, "text_size", taille))
-        bouton = RoundButton(text="OK", size_hint_y=None, height=dp(46),
-                             bg=[0.25, 0.32, 0.71, 1])
+        bouton = RoundButton(text="OK", size_hint_y=None, height=dp(44),
+                             bg=[0.22, 0.60, 0.92, 1])
         contenu.add_widget(etiquette)
         contenu.add_widget(bouton)
         fenetre = Popup(title=titre, content=contenu,
-                        size_hint=(0.86, None), height=dp(240))
+                        size_hint=(0.86, None), height=dp(230))
         bouton.bind(on_release=fenetre.dismiss)
         self.afficher(fenetre)
 
     # ---------- Affichage ----------
     def rafraichir(self, filtre=""):
         racine = getattr(self, "racine", None)
-        if racine is None:  # l'ecran n'est pas encore pret
+        if racine is None:
             return
         filtre = (filtre or racine.ids.recherche.text).strip().lower()
         filtre_num = filtre.replace(" ", "")
@@ -511,17 +593,32 @@ class RegistreApp(App):
         requete += " ORDER BY nom COLLATE NOCASE"
         lignes = self.db.execute(requete).fetchall()
         self.total = self.db.execute("SELECT COUNT(*) FROM contacts").fetchone()[0]
+
         liste = self.racine.ids.liste
         liste.clear_widgets()
+        self.sections.clear()
+
+        lettre_courante = None
         for cid, nom, numero, favori in lignes:
             if (filtre and filtre not in nom.lower()
                     and filtre_num not in numero.replace(" ", "")):
                 continue
+
+            initiale = nom[:1].upper() if nom else "#"
+            lettre_section = initiale if initiale in string.ascii_uppercase else "#"
+
+            if lettre_section != lettre_courante:
+                lettre_courante = lettre_section
+                entete = SectionLettre(text=lettre_courante)
+                liste.add_widget(entete)
+                self.sections[lettre_courante] = entete
+
             liste.add_widget(ContactCard(
                 cid=cid, nom=nom, numero=numero, favori=favori,
-                initiale=nom[:1].upper() or "?",
+                initiale=initiale,
                 couleur=list(COULEURS[cid % len(COULEURS)]),
             ))
+
         if not liste.children:
             if self.total == 0:
                 message = "Aucun contact pour le moment.\nAppuyez sur + pour ajouter\nvotre premier contact."
@@ -531,7 +628,7 @@ class RegistreApp(App):
                 message = "Aucun résultat."
             vide = Label(text=message, size_hint_y=None, height=dp(220),
                          halign="center", valign="middle",
-                         color=(0.45, 0.47, 0.58, 1), font_size="16sp")
+                         color=(0.45, 0.55, 0.66, 1), font_size="15sp")
             vide.bind(size=lambda inst, taille: setattr(inst, "text_size", taille))
             liste.add_widget(vide)
 
@@ -550,7 +647,7 @@ class RegistreApp(App):
             if ligne:
                 form.cid, form.nom, form.numero = cid, ligne[0], ligne[1]
                 form.titre = "Modifier le contact"
-        fenetre = ModalView(size_hint=(0.92, None), height=dp(400),
+        fenetre = ModalView(size_hint=(0.92, None), height=dp(395),
                             background="", background_color=(0, 0, 0, 0),
                             auto_dismiss=False)
         fenetre.add_widget(form)
@@ -621,7 +718,7 @@ class RegistreApp(App):
                 PythonActivity.mActivity.startActivity(choix)
                 return
             except Exception:
-                pass  # on essaie la copie dans le presse-papiers ci-dessous
+                pass
         try:
             from kivy.core.clipboard import Clipboard
             Clipboard.copy(texte)
@@ -634,7 +731,7 @@ class RegistreApp(App):
         """Fenetre ou l'on colle le texte exporte, puis on valide."""
         zone = TextInput(hint_text="Appui long ici, puis « Coller »")
         boite = BoxLayout(orientation="vertical", padding=dp(10), spacing=dp(10))
-        boutons = BoxLayout(size_hint_y=None, height=dp(48), spacing=dp(8))
+        boutons = BoxLayout(size_hint_y=None, height=dp(46), spacing=dp(8))
         fenetre = Popup(title="Importer des contacts", content=boite,
                         size_hint=(0.94, 0.75), auto_dismiss=False)
 
@@ -650,11 +747,11 @@ class RegistreApp(App):
             fenetre.dismiss()
             self.importer(texte)
 
-        annuler = RoundButton(text="Annuler", bg=[0.62, 0.62, 0.62, 1])
+        annuler = RoundButton(text="Annuler", bg=[0.56, 0.68, 0.78, 1])
         annuler.bind(on_release=fenetre.dismiss)
-        bouton_coller = RoundButton(text="Coller", bg=[0.25, 0.32, 0.71, 1])
+        bouton_coller = RoundButton(text="Coller", bg=[0.47, 0.72, 0.92, 1])
         bouton_coller.bind(on_release=coller)
-        ok = RoundButton(text="Importer", bg=[0.26, 0.65, 0.40, 1])
+        ok = RoundButton(text="Importer", bg=[0.22, 0.60, 0.92, 1])
         ok.bind(on_release=valider)
         boutons.add_widget(annuler)
         boutons.add_widget(bouton_coller)
