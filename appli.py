@@ -1,6 +1,7 @@
 """Registre Telephonique - application Kivy pour Android (et PC).
 Fonctions : ajouter, modifier, supprimer, rechercher, favoris, appeler,
-exporter et importer les contacts (pour les transferer sur un autre appareil).
+et sauvegarder/restaurer via un fichier pour transferer les contacts
+vers un autre telephone.
 Les donnees sont stockees dans une base SQLite locale.
 """
 import math
@@ -27,8 +28,8 @@ from kivy.uix.textinput import TextInput
 from kivy.uix.widget import Widget
 from kivy.utils import platform
 
-# Palette harmonieuse : Blanc, Bleu ciel, Bleu lumineux et Bleu foncé
-Window.clearcolor = (0.955, 0.975, 1.0, 1)  # Blanc lumineux légèrement glacé
+# Palette exacte de la maquette : Blanc, Bleu Ciel, Bleu Royal et Navy Profond
+Window.clearcolor = (0.96, 0.975, 0.99, 1)  # Fond légèrement bleuté doux
 
 KV = """
 #:import hex kivy.utils.get_color_from_hex
@@ -39,7 +40,7 @@ KV = """
     background_color: 0, 0, 0, 0
     color: 1, 1, 1, 1
     bold: True
-    font_size: sp(13)
+    font_size: sp(12.5)
     canvas.before:
         Color:
             rgba: self.bg if self.state == 'normal' else [c * 0.86 for c in self.bg[:3]] + [1]
@@ -51,32 +52,43 @@ KV = """
 <ChampTexte>:
     multiline: False
     size_hint_y: None
-    height: max(dp(46), self.line_height + dp(24))
-    padding: dp(14), dp(12)
+    height: max(dp(48), self.line_height + dp(24))
+    padding: dp(16), dp(13)
     background_normal: ''
     background_active: ''
     background_color: self.fond
-    foreground_color: hex('#0F294A')
-    hint_text_color: hex('#5B7EA6')
-    cursor_color: hex('#1E88E5')
-    font_size: sp(15)
+    foreground_color: hex('#0D47A1')
+    hint_text_color: hex('#78909C')
+    cursor_color: hex('#42A5F5')
+    font_size: sp(14.5)
 
 <SectionLettre>:
     size_hint_y: None
-    height: dp(28)
-    padding: dp(8), dp(2)
-    bold: True
-    font_size: sp(14)
-    color: hex('#1565C0')
-    halign: 'left'
-    valign: 'middle'
-    text_size: self.size
+    height: dp(32)
+    padding: dp(6), dp(4)
+    BoxLayout:
+        orientation: 'horizontal'
+        spacing: dp(8)
+        Label:
+            text: root.text
+            bold: True
+            font_size: sp(14)
+            color: hex('#1565C0')
+            size_hint_x: None
+            width: self.texture_size[0]
+        Widget:
+            canvas.before:
+                Color:
+                    rgba: hex('#D0E2F5')
+                Line:
+                    points: [self.x, self.center_y, self.right - dp(4), self.center_y]
+                    width: dp(1)
 
 <IndexLettre>:
     size_hint_y: 1
-    font_size: sp(10)
+    font_size: sp(9.5)
     bold: True
-    color: hex('#1E88E5')
+    color: hex('#42A5F5')
     background_normal: ''
     background_down: ''
     background_color: 0, 0, 0, 0
@@ -85,17 +97,19 @@ KV = """
 <ContactCard>:
     size_hint_y: None
     height: dp(76)
-    padding: dp(12), dp(8)
-    spacing: dp(10)
+    padding: dp(14), dp(8)
+    spacing: dp(12)
     canvas.before:
+        # Ombre subtile sous la carte
         Color:
-            rgba: hex('#1E88E5') if root.state == 'down' else (0.08, 0.25, 0.52, .07)
+            rgba: 0, 0, 0, .035
         RoundedRectangle:
-            pos: self.x, self.y - dp(1.5)
+            pos: self.x, self.y - dp(2)
             size: self.width, self.height
             radius: [dp(16)]
+        # Fond de la carte
         Color:
-            rgba: hex('#EBF5FF') if root.state == 'down' else (1, 1, 1, 1)
+            rgba: hex('#E3F2FD') if root.state == 'down' else (1, 1, 1, 1)
         RoundedRectangle:
             pos: self.pos
             size: self.size
@@ -103,10 +117,10 @@ KV = """
     Label:
         text: root.initiale
         size_hint: None, None
-        size: dp(48), dp(48)
+        size: dp(46), dp(46)
         pos_hint: {'center_y': .5}
         bold: True
-        font_size: sp(20)
+        font_size: sp(19)
         color: 1, 1, 1, 1
         canvas.before:
             Color:
@@ -117,35 +131,39 @@ KV = """
     ZoneTexte:
         orientation: 'vertical'
         on_release: app.ouvrir_formulaire(root.cid)
-        Label:
-            text: root.nom
-            bold: True
-            font_size: sp(16.5)
-            color: hex('#0F294A')
-            halign: 'left'
-            valign: 'bottom'
-            text_size: self.size
-            shorten: True
-            shorten_from: 'right'
+        BoxLayout:
+            orientation: 'horizontal'
+            spacing: dp(4)
+            Label:
+                text: root.nom
+                bold: True
+                font_size: sp(15.5)
+                color: hex('#0D47A1')
+                halign: 'left'
+                valign: 'bottom'
+                text_size: self.size
+                shorten: True
+                shorten_from: 'right'
         Label:
             text: root.numero
-            font_size: sp(13.5)
-            color: hex('#3A608A')
+            font_size: sp(13)
+            color: hex('#607D8B')
             halign: 'left'
             valign: 'top'
             text_size: self.size
     Etoile:
         size_hint: None, None
-        size: dp(36), dp(36)
+        size: dp(34), dp(34)
         pos_hint: {'center_y': .5}
         actif: root.favori
         on_release: app.basculer_favori(root.cid)
     RoundButton:
-        text: 'Appel'
+        text: '📞 Appel'
         size_hint: None, None
-        size: dp(64), dp(38)
+        size: dp(76), dp(36)
         pos_hint: {'center_y': .5}
-        bg: hex('#1E88E5')
+        bg: hex('#42A5F5')
+        font_size: sp(11.5)
         on_release: app.appeler(root.numero)
 
 <Racine>:
@@ -153,124 +171,176 @@ KV = """
         orientation: 'vertical'
         spacing: dp(10)
 
-        # En-tête bleu foncé lumineux avec texte blanc et bleu ciel
+        # En-tête courbe style maquette
         BoxLayout:
             orientation: 'vertical'
             size_hint_y: None
-            height: dp(100)
-            padding: dp(18), dp(14), dp(18), dp(10)
+            height: dp(88)
+            padding: dp(20), dp(14), dp(20), dp(8)
             canvas.before:
                 Color:
-                    rgba: hex('#0D47A1')
+                    rgba: hex('#1565C0')
                 RoundedRectangle:
                     pos: self.x, self.y
-                    size: self.width, self.height + dp(24)
-                    radius: [0, 0, dp(26), dp(26)]
+                    size: self.width, self.height + dp(32)
+                    radius: [0, 0, dp(28), dp(28)]
                 Color:
                     rgba: hex('#42A5F5')
                 Line:
-                    points: [self.x + dp(16), self.y, self.right - dp(16), self.y]
-                    width: dp(1.5)
-            Label:
-                text: 'Contacts'
-                bold: True
-                font_size: sp(24)
-                color: 1, 1, 1, 1
-                halign: 'left'
-                valign: 'bottom'
-                text_size: self.size
-            Label:
-                text: ('Aucun contact' if app.total == 0 else str(int(app.total)) + (' contact' if app.total == 1 else ' contacts'))
-                font_size: sp(13.5)
-                color: hex('#BBDEFB')
-                halign: 'left'
-                valign: 'top'
-                text_size: self.size
+                    points: [self.x, self.y, self.right, self.y]
+                    width: dp(1)
+            BoxLayout:
+                orientation: 'horizontal'
+                size_hint_y: None
+                height: dp(36)
+                Label:
+                    text: 'Contacts'
+                    bold: True
+                    font_size: sp(26)
+                    color: 1, 1, 1, 1
+                    halign: 'left'
+                    valign: 'center'
+                    text_size: self.size
+                Label:
+                    text: ('Aucun contact' if app.total == 0 else str(int(app.total)) + (' contact' if app.total == 1 else ' contacts'))
+                    font_size: sp(12)
+                    color: hex('#BBDEFB')
+                    size_hint_x: None
+                    width: self.texture_size[0] + dp(16)
+                    canvas.before:
+                        Color:
+                            rgba: 1, 1, 1, .15
+                        RoundedRectangle:
+                            pos: self.pos
+                            size: self.size
+                            radius: [dp(12)]
+            Widget:
+                size_hint_y: None
+                height: dp(4)
 
-        # Barre de recherche blanche + bouton Favoris bleu lumineux
+        # Barre de recherche avec loupe
         BoxLayout:
             size_hint_y: None
             height: dp(46)
-            padding: dp(14), 0
-            spacing: dp(8)
-            ChampTexte:
-                id: recherche
-                hint_text: 'Rechercher un nom ou un numéro'
-                fond: 1, 1, 1, 1
-                on_text: app.rafraichir(self.text)
-            RoundButton:
-                text: 'Favoris' if not app.favoris_seuls else 'Tous'
-                size_hint_x: None
-                width: dp(88)
-                bg: hex('#29B6F6') if not app.favoris_seuls else hex('#0D47A1')
-                on_release: app.basculer_filtre_favoris()
+            padding: dp(16), 0
+            spacing: dp(10)
+            BoxLayout:
+                orientation: 'horizontal'
+                padding: dp(12), 0
+                canvas.before:
+                    Color:
+                        rgba: 0, 0, 0, .04
+                    RoundedRectangle:
+                        pos: self.x, self.y - dp(1)
+                        size: self.width, self.height
+                        radius: [dp(16)]
+                    Color:
+                        rgba: 1, 1, 1, 1
+                    RoundedRectangle:
+                        pos: self.pos
+                        size: self.size
+                        radius: [dp(16)]
+                Label:
+                    text: '🔍'
+                    font_size: sp(14)
+                    size_hint_x: None
+                    width: dp(24)
+                    color: hex('#90A4AE')
+                ChampTexte:
+                    id: recherche
+                    hint_text: 'Rechercher un nom ou un numéro...'
+                    fond: 1, 1, 1, 0
+                    on_text: app.rafraichir(self.text)
 
-        # Boutons Exporter (bleu lumineux) et Importer (bleu ciel)
+        # Ligne de boutons d'action (Sauvegarder, Restaurer, Favoris)
         BoxLayout:
             size_hint_y: None
             height: dp(38)
-            padding: dp(14), 0
+            padding: dp(16), 0
             spacing: dp(8)
             RoundButton:
-                text: 'Exporter'
-                bg: hex('#1976D2')
-                on_release: app.exporter()
+                text: '💾 Sauvegarder'
+                bg: hex('#0D47A1')
+                on_release: app.sauvegarder_fichier()
             RoundButton:
-                text: 'Importer'
-                bg: hex('#4FC3F7')
-                on_release: app.ouvrir_import()
+                text: '📥 Restaurer'
+                bg: hex('#42A5F5')
+                on_release: app.restaurer_fichier()
+            Button:
+                text: 'Favoris ★' if not app.favoris_seuls else 'Tous'
+                size_hint_x: None
+                width: dp(88)
+                bold: True
+                font_size: sp(12.5)
+                color: hex('#0D47A1') if not app.favoris_seuls else 1, 1, 1, 1
+                background_normal: ''
+                background_down: ''
+                background_color: 0, 0, 0, 0
+                canvas.before:
+                    Color:
+                        rgba: hex('#E3F2FD') if not app.favoris_seuls else hex('#0D47A1')
+                    RoundedRectangle:
+                        pos: self.pos
+                        size: self.size
+                        radius: [dp(14)]
+                    Color:
+                        rgba: hex('#B3E5FC') if not app.favoris_seuls else hex('#0D47A1')
+                    Line:
+                        rounded_rectangle: [self.x, self.y, self.width, self.height, dp(14)]
+                        width: dp(1)
+                on_release: app.basculer_filtre_favoris()
 
-        # Zone centrale : Liste + Barre verticale A-Z à droite
+        # Zone centrale : Liste de contacts à gauche + Index A-Z à droite
         BoxLayout:
             orientation: 'horizontal'
             ScrollView:
                 id: scroll_contacts
                 do_scroll_x: False
                 bar_width: dp(3)
-                bar_color: hex('#42A5F5')
+                bar_color: hex('#90CAF9')
                 BoxLayout:
                     id: liste
                     orientation: 'vertical'
                     size_hint_y: None
                     height: self.minimum_height
-                    spacing: dp(8)
-                    padding: dp(14), dp(4), dp(6), dp(105)
+                    spacing: dp(10)
+                    padding: dp(16), dp(4), dp(4), dp(105)
 
-            # Barre alphabétique verticale à droite
+            # Barre alphabétique verticale sur le flanc droit
             BoxLayout:
                 id: index_alpha
                 orientation: 'vertical'
                 size_hint_x: None
                 width: dp(24)
-                padding: 0, dp(4), dp(2), dp(72)
+                padding: 0, dp(6), dp(3), dp(72)
                 canvas.before:
                     Color:
-                        rgba: hex('#E3F2FD')
+                        rgba: hex('#EBF3FC')
                     RoundedRectangle:
                         pos: self.x, self.y + dp(68)
-                        size: self.width, max(0, self.height - dp(72))
-                        radius: [dp(12)]
+                        size: self.width, max(0, self.height - dp(74))
+                        radius: [dp(10)]
 
-    # Bouton flottant '+' bleu lumineux / bleu ciel
+    # Bouton flottant '+' bleu ciel / azur en bas à droite
     Button:
         text: '+'
-        font_size: sp(34)
+        font_size: sp(32)
         bold: True
         size_hint: None, None
-        size: dp(60), dp(60)
-        pos_hint: {'right': .92, 'y': .03}
+        size: dp(56), dp(56)
+        pos_hint: {'right': .92, 'y': .035}
         background_normal: ''
         background_down: ''
         background_color: 0, 0, 0, 0
         color: 1, 1, 1, 1
         canvas.before:
             Color:
-                rgba: hex('#0D47A1') + [0.22]
+                rgba: hex('#1565C0') + [0.22]
             Ellipse:
-                pos: self.x - dp(1), self.y - dp(3)
-                size: self.width + dp(2), self.height + dp(2)
+                pos: self.x, self.y - dp(2)
+                size: self.width, self.height
             Color:
-                rgba: hex('#2196F3') if self.state == 'normal' else hex('#0D47A1')
+                rgba: hex('#1E88E5') if self.state == 'normal' else hex('#1565C0')
             Ellipse:
                 pos: self.pos
                 size: self.size
@@ -310,6 +380,7 @@ KV = """
         id: champ_nom
         text: root.nom
         hint_text: 'Ex. Assiklé Hiphrani'
+        fond: hex('#F1F6FC')
     Label:
         text: 'Numéro de téléphone'
         size_hint_y: None
@@ -324,6 +395,7 @@ KV = """
         text: root.numero
         hint_text: 'Ex. 677 16 46 46'
         input_type: 'tel'
+        fond: hex('#F1F6FC')
     Label:
         id: erreur
         text: ''
@@ -351,19 +423,19 @@ KV = """
             on_release: root.enregistrer(champ_nom.text, champ_num.text)
 """
 
-# Nuances variées : bleu ciel, bleu lumineux, bleu azur et bleu foncé
+# Dégradés de bleus pour les avatars
 COULEURS = [
+    (0.18, 0.55, 0.88, 1),  # Bleu azur
+    (0.08, 0.45, 0.76, 1),  # Bleu royal
     (0.25, 0.65, 0.96, 1),  # Bleu ciel lumineux
-    (0.08, 0.35, 0.72, 1),  # Bleu foncé / roi
-    (0.16, 0.55, 0.88, 1),  # Bleu azur
-    (0.35, 0.75, 0.98, 1),  # Bleu ciel clair
-    (0.05, 0.25, 0.55, 1),  # Bleu marine profond
-    (0.13, 0.45, 0.82, 1),  # Bleu lumineux soutenu
-    (0.29, 0.69, 0.95, 1),  # Bleu ciel vif doux
+    (0.12, 0.53, 0.90, 1),  # Bleu lumineux
+    (0.05, 0.35, 0.65, 1),  # Bleu profond
+    (0.30, 0.70, 0.95, 1),  # Bleu ciel doux
+    (0.14, 0.48, 0.82, 1),  # Bleu saphir
 ]
 
-# Premiere ligne du texte exporte (sert a reconnaitre le format).
-ENTETE_EXPORT = "REGISTRE_TELEPHONIQUE"
+ENTETE_BACKUP = "REGISTRE_TELEPHONIQUE"
+NOM_FICHIER_BACKUP = "sauvegarde_contacts.txt"
 
 
 def nettoyer_numero(numero):
@@ -372,17 +444,16 @@ def nettoyer_numero(numero):
     return " ".join(propre.split())
 
 
-def texte_pour_export(contacts):
+def texte_pour_sauvegarde(contacts):
     """Transforme [(nom, numero, favori), ...] en texte : une ligne par contact."""
-    lignes = [ENTETE_EXPORT]
+    lignes = [ENTETE_BACKUP]
     for nom, numero, favori in contacts:
         lignes.append(f"{nom.replace(';', ',')};{numero};{favori}")
     return "\n".join(lignes)
 
 
-def contacts_depuis_texte(texte):
-    """Lit un texte exporte et renvoie la liste [(nom, numero, favori), ...].
-    Les lignes invalides (sans nom, numero trop court...) sont ignorees."""
+def contacts_depuis_sauvegarde(texte):
+    """Lit un texte de sauvegarde et renvoie la liste [(nom, numero, favori), ...]."""
     resultat = []
     for ligne in (texte or "").replace("\ufeff", "").splitlines():
         morceaux = ligne.split(";")
@@ -401,7 +472,7 @@ class RoundButton(Button):
 
 
 class ChampTexte(TextInput):
-    fond = ListProperty([0.92, 0.96, 1.0, 1])
+    fond = ListProperty([1, 1, 1, 1])
 
 
 class ChampNumero(ChampTexte):
@@ -414,8 +485,8 @@ class ZoneTexte(ButtonBehavior, BoxLayout):
     pass
 
 
-class SectionLettre(Label):
-    pass
+class SectionLettre(BoxLayout):
+    text = StringProperty("")
 
 
 class IndexLettre(Button):
@@ -423,7 +494,7 @@ class IndexLettre(Button):
 
 
 class Etoile(ButtonBehavior, Widget):
-    """Etoile de favori dessinee a la main (pas besoin de police speciale)."""
+    """Etoile de favori dessinee à la main."""
     actif = NumericProperty(0)
 
     def __init__(self, **kwargs):
@@ -434,7 +505,7 @@ class Etoile(ButtonBehavior, Widget):
     def dessiner(self, *args):
         self.canvas.clear()
         cx, cy = self.center
-        r = min(self.width, self.height) * 0.45
+        r = min(self.width, self.height) * 0.44
         points = []
         for i in range(10):
             angle = math.pi / 2 + i * math.pi / 5
@@ -445,9 +516,9 @@ class Etoile(ButtonBehavior, Widget):
             sommets += [x, y, 0, 0]
         with self.canvas:
             if self.actif:
-                Color(0.12, 0.53, 0.90, 1)  # Bleu lumineux quand favori
+                Color(0.98, 0.70, 0.12, 1)  # Étoile dorée quand favori
             else:
-                Color(0.74, 0.85, 0.96, 1)  # Bleu ciel pâle sinon
+                Color(0.72, 0.82, 0.92, 1)  # Bleu clair désaturé sinon
             Mesh(vertices=sommets, indices=list(range(len(sommets) // 4)),
                  mode="triangle_fan")
 
@@ -580,7 +651,7 @@ class RegistreApp(App):
         contenu.add_widget(etiquette)
         contenu.add_widget(bouton)
         fenetre = Popup(title=titre, content=contenu,
-                        size_hint=(0.86, None), height=dp(230))
+                        size_hint=(0.88, None), height=dp(260))
         bouton.bind(on_release=fenetre.dismiss)
         self.afficher(fenetre)
 
@@ -695,82 +766,80 @@ class RegistreApp(App):
             self.message("Appel impossible",
                          "Le composeur du téléphone\nn'a pas pu être ouvert.")
 
-    # ---------- Export / Import ----------
-    def exporter(self):
-        """Partage tous les contacts sous forme de texte (WhatsApp, SMS, mail...)."""
+    # ---------- Sauvegarde / Restauration fichier ----------
+    def _dossiers_sauvegarde(self):
+        """Renvoie les dossiers possibles pour le fichier de sauvegarde."""
+        dossiers = []
+        if platform == "android":
+            dossiers.extend([
+                "/storage/emulated/0/Download",
+                "/storage/emulated/0/Documents",
+            ])
+        else:
+            dossiers.append(os.path.join(os.path.expanduser("~"), "Downloads"))
+        dossiers.append(self.user_data_dir)
+        return dossiers
+
+    def sauvegarder_fichier(self):
+        """Enregistre tous les contacts dans un fichier sauvegarde_contacts.txt."""
         contacts = self.db.execute(
             "SELECT nom, numero, favori FROM contacts ORDER BY nom COLLATE NOCASE"
         ).fetchall()
         if not contacts:
-            self.message("Exporter", "Aucun contact à exporter.")
+            self.message("Sauvegarder", "Aucun contact à sauvegarder.")
             return
-        texte = texte_pour_export(contacts)
-        if platform == "android":
+
+        texte = texte_pour_sauvegarde(contacts)
+        for dossier in self._dossiers_sauvegarde():
             try:
-                from jnius import autoclass, cast
-                Intent = autoclass("android.content.Intent")
-                String = autoclass("java.lang.String")
-                PythonActivity = autoclass("org.kivy.android.PythonActivity")
-                intent = Intent()
-                intent.setAction(Intent.ACTION_SEND)
-                intent.setType("text/plain")
-                intent.putExtra(Intent.EXTRA_SUBJECT, String("Mes contacts"))
-                intent.putExtra(Intent.EXTRA_TEXT, String(texte))
-                choix = Intent.createChooser(
-                    intent,
-                    cast("java.lang.CharSequence", String("Exporter les contacts")))
-                PythonActivity.mActivity.startActivity(choix)
+                os.makedirs(dossier, exist_ok=True)
+                chemin = os.path.join(dossier, NOM_FICHIER_BACKUP)
+                with open(chemin, "w", encoding="utf-8") as fichier:
+                    fichier.write(texte)
+                self.message(
+                    "Sauvegarde réussie",
+                    f"{len(contacts)} contact(s) enregistré(s) dans :\n"
+                    f"{chemin}\n\n"
+                    "Copiez ce fichier vers votre autre téléphone\n"
+                    "puis appuyez sur « Restaurer »."
+                )
                 return
             except Exception:
-                pass
-        try:
-            from kivy.core.clipboard import Clipboard
-            Clipboard.copy(texte)
-            self.message("Exporter",
-                         "Les contacts ont été copiés.\nCollez-les où vous voulez.")
-        except Exception:
-            self.message("Exporter", "Export impossible sur cet appareil.")
+                continue
 
-    def ouvrir_import(self):
-        """Fenetre ou l'on colle le texte exporte, puis on valide."""
-        zone = TextInput(hint_text="Appui long ici, puis « Coller »")
-        boite = BoxLayout(orientation="vertical", padding=dp(10), spacing=dp(10))
-        boutons = BoxLayout(size_hint_y=None, height=dp(46), spacing=dp(8))
-        fenetre = Popup(title="Importer des contacts", content=boite,
-                        size_hint=(0.94, 0.75), auto_dismiss=False)
+        self.message(
+            "Sauvegarde impossible",
+            "Impossible d'écrire le fichier sur ce téléphone."
+        )
 
-        def coller(*args):
-            try:
-                from kivy.core.clipboard import Clipboard
-                zone.text = Clipboard.paste() or ""
-            except Exception:
-                pass
+    def restaurer_fichier(self):
+        """Charge les contacts depuis sauvegarde_contacts.txt sur le nouveau téléphone."""
+        for dossier in self._dossiers_sauvegarde():
+            chemin = os.path.join(dossier, NOM_FICHIER_BACKUP)
+            if os.path.isfile(chemin):
+                try:
+                    with open(chemin, "r", encoding="utf-8") as fichier:
+                        texte = fichier.read()
+                    self._importer_texte(texte)
+                    return
+                except Exception:
+                    pass
 
-        def valider(*args):
-            texte = zone.text
-            fenetre.dismiss()
-            self.importer(texte)
+        self.message(
+            "Fichier introuvable",
+            f"Placez le fichier « {NOM_FICHIER_BACKUP} »\n"
+            "dans le dossier Téléchargements (Download)\n"
+            "de ce téléphone, puis réessayez."
+        )
 
-        annuler = RoundButton(text="Annuler", bg=[0.35, 0.55, 0.75, 1])
-        annuler.bind(on_release=fenetre.dismiss)
-        bouton_coller = RoundButton(text="Coller", bg=[0.29, 0.69, 0.95, 1])
-        bouton_coller.bind(on_release=coller)
-        ok = RoundButton(text="Importer", bg=[0.08, 0.35, 0.72, 1])
-        ok.bind(on_release=valider)
-        boutons.add_widget(annuler)
-        boutons.add_widget(bouton_coller)
-        boutons.add_widget(ok)
-        boite.add_widget(zone)
-        boite.add_widget(boutons)
-        self.afficher(fenetre)
-
-    def importer(self, texte):
-        """Ajoute les contacts du texte colle ; ignore ceux dont le numero existe."""
-        valides = contacts_depuis_texte(texte)
+    def _importer_texte(self, texte):
+        """Ajoute les contacts du texte ; ignore ceux dont le numero existe deja."""
+        valides = contacts_depuis_sauvegarde(texte)
         if not valides:
-            self.message("Importer",
-                         "Aucun contact valide trouvé.\nCollez le texte envoyé\n"
-                         "par le bouton Exporter.")
+            self.message(
+                "Restaurer",
+                "Aucun contact valide trouvé dans le fichier."
+            )
             return
         existants = {numero.replace(" ", "")
                      for (numero,) in self.db.execute("SELECT numero FROM contacts")}
@@ -787,12 +856,11 @@ class RegistreApp(App):
         self.db.commit()
         self.rafraichir()
         ignores = len(valides) - ajoutes
-        resume = f"{ajoutes} contact{'s' if ajoutes > 1 else ''} ajouté{'s' if ajoutes > 1 else ''}."
+        resume = f"{ajoutes} contact{'s' if ajoutes > 1 else ''} restauré{'s' if ajoutes > 1 else ''}."
         if ignores:
             resume += f"\n{ignores} déjà présent{'s' if ignores > 1 else ''} (ignoré{'s' if ignores > 1 else ''})."
-        self.message("Importer", resume)
+        self.message("Restaurer", resume)
 
 
 if __name__ == "__main__":
     RegistreApp().run()
-
