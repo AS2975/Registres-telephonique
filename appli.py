@@ -28,7 +28,6 @@ from kivy.uix.textinput import TextInput
 from kivy.uix.widget import Widget
 from kivy.utils import platform
 
-# Plein ecran Android (barre d'etat transparente / bord a bord)
 if platform == "android":
     try:
         from android.runnable import run_on_ui_thread
@@ -52,7 +51,6 @@ if platform == "android":
     except Exception:
         pass
 
-# Fond general blanc-bleu tres doux comme sur la maquette
 Window.clearcolor = (0.953, 0.969, 0.988, 1)
 
 KV = """
@@ -67,6 +65,12 @@ KV = """
     font_size: sp(12.5)
     canvas.before:
         Color:
+            rgba: 0.06, 0.20, 0.42, .05
+        RoundedRectangle:
+            pos: self.x, self.y - dp(1.5)
+            size: self.width, self.height
+            radius: [self.height / 2.0]
+        Color:
             rgba: self.bg if self.state == 'normal' else [c * 0.88 for c in self.bg[:3]] + [1]
         RoundedRectangle:
             pos: self.pos
@@ -78,11 +82,50 @@ KV = """
             rounded_rectangle: [self.x, self.y, self.width, self.height, self.height / 2.0]
             width: dp(1)
 
+<BoutonFavoriBarre>:
+    size_hint_x: None
+    width: dp(96)
+    canvas.before:
+        Color:
+            rgba: 0.06, 0.20, 0.42, .05
+        RoundedRectangle:
+            pos: self.x, self.y - dp(1.5)
+            size: self.width, self.height
+            radius: [self.height / 2.0]
+        Color:
+            rgba: (hex('#0F4C9C') if root.actif else (1, 1, 1, 1)) if root.state == 'normal' else hex('#DCEBFB')
+        RoundedRectangle:
+            pos: self.pos
+            size: self.size
+            radius: [self.height / 2.0]
+        Color:
+            rgba: hex('#0F4C9C') if root.actif else hex('#CFE0F2')
+        Line:
+            rounded_rectangle: [self.x, self.y, self.width, self.height, self.height / 2.0]
+            width: dp(1)
+    BoxLayout:
+        pos: root.pos
+        size: root.size
+        padding: dp(10), 0, dp(10), 0
+        spacing: dp(4)
+        Label:
+            text: 'Tous' if root.actif else 'Favoris'
+            bold: True
+            font_size: sp(12.5)
+            color: (1, 1, 1, 1) if root.actif else hex('#0B2545')
+            halign: 'right'
+            valign: 'middle'
+            text_size: self.size
+        EtoileDoreeBarre:
+            size_hint: None, None
+            size: dp(15), dp(15)
+            pos_hint: {'center_y': .5}
+
 <ChampTexte>:
     multiline: False
     size_hint_y: None
     height: max(dp(44), self.line_height + dp(20))
-    padding: dp(8), dp(11)
+    padding: dp(6), dp(11)
     background_normal: ''
     background_active: ''
     background_color: self.fond
@@ -108,7 +151,7 @@ KV = """
     size_hint_y: 1
     font_size: sp(9.5)
     bold: True
-    color: hex('#3B6998')
+    color: hex('#2B76C4')
     background_normal: ''
     background_down: ''
     background_color: 0, 0, 0, 0
@@ -116,15 +159,20 @@ KV = """
 
 <BoutonAppel>:
     size_hint: None, None
-    size: dp(78), dp(34)
+    size: dp(80), dp(34)
     pos_hint: {'center_y': .5}
     canvas.before:
         Color:
-            rgba: hex('#E4F1FD') if self.state == 'normal' else hex('#CBE3FA')
+            rgba: hex('#E3F1FD') if self.state == 'normal' else hex('#C7E1FA')
         RoundedRectangle:
             pos: self.pos
             size: self.size
             radius: [dp(17)]
+        Color:
+            rgba: hex('#C4DFF9')
+        Line:
+            rounded_rectangle: [self.x, self.y, self.width, self.height, dp(17)]
+            width: dp(0.8)
     BoxLayout:
         pos: root.pos
         size: root.size
@@ -132,13 +180,13 @@ KV = """
         spacing: dp(5)
         IconeTelephone:
             size_hint: None, None
-            size: dp(14), dp(14)
+            size: dp(15), dp(15)
             pos_hint: {'center_y': .5}
         Label:
             text: 'Appel'
             bold: True
             font_size: sp(12.5)
-            color: hex('#2676C6')
+            color: hex('#1E6BB8')
             halign: 'left'
             valign: 'middle'
             text_size: self.size
@@ -214,31 +262,18 @@ KV = """
     FloatLayout:
         VagueEntete:
             size_hint_y: None
-            height: dp(155)
+            height: dp(105)
             pos_hint: {'top': 1, 'x': 0}
 
         BoxLayout:
             orientation: 'vertical'
-            padding: 0, dp(34), 0, 0
+            padding: 0, dp(104), 0, 0
             spacing: dp(10)
-
-            BoxLayout:
-                size_hint_y: None
-                height: dp(42)
-                padding: dp(18), 0
-                spacing: dp(10)
-                Widget:
-                BoutonIconeHaut:
-                    type_icone: 'loupe'
-                    on_release: app.focus_recherche()
-                BoutonIconeHaut:
-                    type_icone: 'engrenage'
-                    on_release: app.ouvrir_parametres()
 
             BoxLayout:
                 orientation: 'horizontal'
                 size_hint_y: None
-                height: dp(42)
+                height: dp(44)
                 padding: dp(18), 0
                 spacing: dp(12)
                 Label:
@@ -277,7 +312,7 @@ KV = """
                 BoxLayout:
                     orientation: 'horizontal'
                     padding: dp(14), 0
-                    spacing: dp(6)
+                    spacing: dp(8)
                     canvas.before:
                         Color:
                             rgba: 0.06, 0.20, 0.42, .05
@@ -324,13 +359,8 @@ KV = """
                     fg: 1, 1, 1, 1
                     bordure: hex('#439CEF')
                     on_release: app.restaurer_fichier()
-                PiluleAction:
-                    text: 'Favoris' if not app.favoris_seuls else 'Tous'
-                    size_hint_x: None
-                    width: dp(88)
-                    bg: hex('#F4F8FD') if not app.favoris_seuls else hex('#0F4C9C')
-                    fg: hex('#0B2545') if not app.favoris_seuls else (1, 1, 1, 1)
-                    bordure: hex('#CFE0F2') if not app.favoris_seuls else hex('#0F4C9C')
+                BoutonFavoriBarre:
+                    actif: app.favoris_seuls
                     on_release: app.basculer_filtre_favoris()
 
             BoxLayout:
@@ -519,8 +549,8 @@ class VagueEntete(Widget):
         for i in range(steps + 1):
             t = i / steps
             x = x0 + t * w
-            courbe = 0.22 + 0.58 * (t ** 1.35) - 0.08 * math.sin(t * math.pi * 1.3)
-            y_bas = y0 + h * max(0.05, min(0.95, courbe - 0.05))
+            courbe = 0.24 + 0.54 * (t ** 1.35) - 0.06 * math.sin(t * math.pi * 1.3)
+            y_bas = y0 + h * max(0.08, min(0.92, courbe - 0.06))
             y_haut = y0 + h
             vertices_claire.extend([x, y_bas, 0, 0, x, y_haut, 0, 0])
             indices_claire.extend([2 * i, 2 * i + 1])
@@ -530,8 +560,8 @@ class VagueEntete(Widget):
         for i in range(steps + 1):
             t = i / steps
             x = x0 + t * w
-            courbe = 0.27 + 0.60 * (t ** 1.35) - 0.08 * math.sin(t * math.pi * 1.3)
-            y_bas = y0 + h * max(0.08, min(0.98, courbe))
+            courbe = 0.30 + 0.56 * (t ** 1.35) - 0.06 * math.sin(t * math.pi * 1.3)
+            y_bas = y0 + h * max(0.12, min(0.95, courbe))
             y_haut = y0 + h
             vertices_bleue.extend([x, y_bas, 0, 0, x, y_haut, 0, 0])
             indices_bleue.extend([2 * i, 2 * i + 1])
@@ -569,62 +599,51 @@ class IconeTelephone(Widget):
     def dessiner(self, *args):
         self.canvas.clear()
         cx, cy = self.center
+        pts = []
+        for k in range(17):
+            ang = math.radians(135 + k * (180.0 / 16.0))
+            rx, ry = dp(5.4), dp(3.8)
+            x_rot = rx * math.cos(ang) * math.cos(math.radians(-42)) - ry * math.sin(ang) * math.sin(math.radians(-42))
+            y_rot = rx * math.cos(ang) * math.sin(math.radians(-42)) + ry * math.sin(ang) * math.cos(math.radians(-42))
+            pts.append((cx + x_rot, cy + y_rot))
+
         with self.canvas:
-            Color(0.15, 0.46, 0.78, 1)
-            Line(points=[
-                cx - dp(4.5), cy + dp(4.5),
-                cx - dp(2.0), cy + dp(5.0),
-                cx - dp(1.5), cy + dp(2.0),
-                cx - dp(2.8), cy + dp(0.8),
-                cx + dp(0.8), cy - dp(2.8),
-                cx + dp(2.0), cy - dp(1.5),
-                cx + dp(5.0), cy - dp(2.0),
-                cx + dp(4.5), cy - dp(4.5),
-                cx + dp(1.5), cy - dp(5.0),
-                cx - dp(5.0), cy + dp(1.5),
-                cx - dp(4.5), cy + dp(4.5),
-            ], width=dp(1.5))
+            Color(0.12, 0.42, 0.76, 1)
+            Ellipse(pos=(pts[0][0] - dp(2.0), pts[0][1] - dp(2.0)), size=(dp(4.0), dp(4.0)))
+            Ellipse(pos=(pts[-1][0] - dp(2.0), pts[-1][1] - dp(2.0)), size=(dp(4.0), dp(4.0)))
+            coords = [coord for pt in pts for coord in pt]
+            Line(points=coords, width=dp(2.0), cap="round", joint="round")
 
 
-class BoutonIconeHaut(ButtonBehavior, Widget):
-    type_icone = StringProperty("loupe")
-
+class EtoileDoreeBarre(Widget):
     def __init__(self, **kwargs):
         super().__init__(**kwargs)
-        self.bind(pos=self.dessiner, size=self.dessiner, state=self.dessiner,
-                  type_icone=self.dessiner)
+        self.bind(pos=self.dessiner, size=self.dessiner)
         Clock.schedule_once(self.dessiner, 0)
 
     def dessiner(self, *args):
         self.canvas.clear()
         cx, cy = self.center
+        r = min(self.width, self.height) * 0.48
+        points = []
+        for i in range(10):
+            angle = math.pi / 2 + i * math.pi / 5
+            rayon = r if i % 2 == 0 else r * 0.45
+            points.append((cx + rayon * math.cos(angle), cy + rayon * math.sin(angle)))
+        sommets = [cx, cy, 0, 0]
+        contour = []
+        for x, y in points + [points[0]]:
+            sommets += [x, y, 0, 0]
+            contour += [x, y]
         with self.canvas:
-            Color(0.06, 0.20, 0.42, 0.08)
-            RoundedRectangle(pos=(self.x, self.y - dp(1.5)),
-                             size=self.size, radius=[dp(13)])
-            Color(0.86, 0.92, 0.98, 1)
-            Line(rounded_rectangle=[self.x, self.y, self.width, self.height, dp(13)],
-                 width=dp(1))
-            Color(0.95, 0.98, 1.0, 1) if self.state == "down" else Color(1, 1, 1, 1)
-            RoundedRectangle(pos=self.pos, size=self.size, radius=[dp(13)])
+            Color(0.98, 0.72, 0.10, 1)
+            Mesh(vertices=sommets, indices=list(range(len(sommets) // 4)), mode="triangle_fan")
+            Color(0.85, 0.56, 0.04, 1)
+            Line(points=contour, width=dp(0.9))
 
-            Color(0.14, 0.26, 0.42, 1)
-            if self.type_icone == "loupe":
-                r = dp(5.5)
-                Line(circle=(cx - dp(1.5), cy + dp(1.5), r), width=dp(1.6))
-                Line(points=[cx + dp(2.5), cy - dp(2.5),
-                             cx + dp(7.0), cy - dp(7.0)], width=dp(1.8))
-            else:
-                Line(circle=(cx, cy, dp(3.5)), width=dp(1.5))
-                Line(circle=(cx, cy, dp(7.0)), width=dp(1.3))
-                for k in range(8):
-                    ang = k * math.pi / 4
-                    Line(points=[
-                        cx + dp(6.5) * math.cos(ang),
-                        cy + dp(6.5) * math.sin(ang),
-                        cx + dp(9.0) * math.cos(ang),
-                        cy + dp(9.0) * math.sin(ang),
-                    ], width=dp(1.5))
+
+class BoutonFavoriBarre(ButtonBehavior, FloatLayout):
+    actif = BooleanProperty(False)
 
 
 class PiluleAction(Button):
@@ -666,11 +685,11 @@ class Etoile(ButtonBehavior, Widget):
     def dessiner(self, *args):
         self.canvas.clear()
         cx, cy = self.center
-        r = min(self.width, self.height) * 0.42
+        r = min(self.width, self.height) * 0.43
         points = []
         for i in range(10):
             angle = math.pi / 2 + i * math.pi / 5
-            rayon = r if i % 2 == 0 else r * 0.44
+            rayon = r if i % 2 == 0 else r * 0.45
             points.append((cx + rayon * math.cos(angle), cy + rayon * math.sin(angle)))
         sommets = [cx, cy, 0, 0]
         contour = []
@@ -679,12 +698,14 @@ class Etoile(ButtonBehavior, Widget):
             contour += [x, y]
         with self.canvas:
             if self.actif:
-                Color(0.24, 0.58, 0.92, 1)
+                Color(0.98, 0.72, 0.10, 1)
                 Mesh(vertices=sommets, indices=list(range(len(sommets) // 4)),
                      mode="triangle_fan")
+                Color(0.85, 0.56, 0.04, 1)
+                Line(points=contour, width=dp(1.0))
             else:
                 Color(0.24, 0.44, 0.68, 1)
-                Line(points=contour, width=dp(1.2))
+                Line(points=contour, width=dp(1.3))
 
 
 class ContactCard(ButtonBehavior, BoxLayout):
@@ -774,16 +795,6 @@ class RegistreApp(App):
             self.racine.ids.scroll_contacts.scroll_to(
                 cible, padding=dp(8), animate=True
             )
-
-    def focus_recherche(self):
-        self.racine.ids.recherche.focus = True
-
-    def ouvrir_parametres(self):
-        self.message(
-            "Registre Téléphonique",
-            f"Contacts enregistrés : {int(self.total)}\n"
-            f"Fichier de transfert : {NOM_FICHIER_BACKUP}"
-        )
 
     def on_start(self):
         Window.bind(on_keyboard=self.touche_clavier)
@@ -1032,4 +1043,5 @@ class RegistreApp(App):
 
 if __name__ == "__main__":
     RegistreApp().run()
+
 
