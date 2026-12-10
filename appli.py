@@ -27,8 +27,8 @@ from kivy.uix.textinput import TextInput
 from kivy.uix.widget import Widget
 from kivy.utils import platform
 
-# Palette douce : Blanc et Bleu ciel (sans couleurs trop flashy)
-Window.clearcolor = (0.957, 0.973, 0.988, 1)  # Blanc très légèrement bleu ciel
+# Palette harmonieuse : Blanc, Bleu ciel, Bleu lumineux et Bleu foncé
+Window.clearcolor = (0.955, 0.975, 1.0, 1)  # Blanc lumineux légèrement glacé
 
 KV = """
 #:import hex kivy.utils.get_color_from_hex
@@ -42,7 +42,7 @@ KV = """
     font_size: sp(13)
     canvas.before:
         Color:
-            rgba: self.bg if self.state == 'normal' else [c * 0.88 for c in self.bg[:3]] + [1]
+            rgba: self.bg if self.state == 'normal' else [c * 0.86 for c in self.bg[:3]] + [1]
         RoundedRectangle:
             pos: self.pos
             size: self.size
@@ -56,9 +56,9 @@ KV = """
     background_normal: ''
     background_active: ''
     background_color: self.fond
-    foreground_color: .13, .18, .24, 1
-    hint_text_color: .52, .60, .68, 1
-    cursor_color: hex('#3898EC')
+    foreground_color: hex('#0F294A')
+    hint_text_color: hex('#5B7EA6')
+    cursor_color: hex('#1E88E5')
     font_size: sp(15)
 
 <SectionLettre>:
@@ -67,7 +67,7 @@ KV = """
     padding: dp(8), dp(2)
     bold: True
     font_size: sp(14)
-    color: hex('#2B82D9')
+    color: hex('#1565C0')
     halign: 'left'
     valign: 'middle'
     text_size: self.size
@@ -76,7 +76,7 @@ KV = """
     size_hint_y: 1
     font_size: sp(10)
     bold: True
-    color: hex('#2B82D9')
+    color: hex('#1E88E5')
     background_normal: ''
     background_down: ''
     background_color: 0, 0, 0, 0
@@ -84,18 +84,18 @@ KV = """
 
 <ContactCard>:
     size_hint_y: None
-    height: dp(74)
+    height: dp(76)
     padding: dp(12), dp(8)
     spacing: dp(10)
     canvas.before:
         Color:
-            rgba: hex('#3898EC') if root.state == 'down' else (0.18, 0.45, 0.72, .05)
+            rgba: hex('#1E88E5') if root.state == 'down' else (0.08, 0.25, 0.52, .07)
         RoundedRectangle:
             pos: self.x, self.y - dp(1.5)
             size: self.width, self.height
             radius: [dp(16)]
         Color:
-            rgba: hex('#EEF6FD') if root.state == 'down' else (1, 1, 1, 1)
+            rgba: hex('#EBF5FF') if root.state == 'down' else (1, 1, 1, 1)
         RoundedRectangle:
             pos: self.pos
             size: self.size
@@ -103,11 +103,11 @@ KV = """
     Label:
         text: root.initiale
         size_hint: None, None
-        size: dp(46), dp(46)
+        size: dp(48), dp(48)
         pos_hint: {'center_y': .5}
         bold: True
-        font_size: sp(19)
-        color: hex('#2577C7')
+        font_size: sp(20)
+        color: 1, 1, 1, 1
         canvas.before:
             Color:
                 rgba: root.couleur
@@ -120,8 +120,8 @@ KV = """
         Label:
             text: root.nom
             bold: True
-            font_size: sp(16)
-            color: .12, .17, .23, 1
+            font_size: sp(16.5)
+            color: hex('#0F294A')
             halign: 'left'
             valign: 'bottom'
             text_size: self.size
@@ -130,7 +130,7 @@ KV = """
         Label:
             text: root.numero
             font_size: sp(13.5)
-            color: .45, .53, .62, 1
+            color: hex('#3A608A')
             halign: 'left'
             valign: 'top'
             text_size: self.size
@@ -143,9 +143,9 @@ KV = """
     RoundButton:
         text: 'Appel'
         size_hint: None, None
-        size: dp(62), dp(38)
+        size: dp(64), dp(38)
         pos_hint: {'center_y': .5}
-        bg: hex('#4BA3E3')
+        bg: hex('#1E88E5')
         on_release: app.appeler(root.numero)
 
 <Racine>:
@@ -153,41 +153,41 @@ KV = """
         orientation: 'vertical'
         spacing: dp(10)
 
-        # En-tête blanc / bleu ciel doux
+        # En-tête bleu foncé lumineux avec texte blanc et bleu ciel
         BoxLayout:
             orientation: 'vertical'
             size_hint_y: None
-            height: dp(96)
-            padding: dp(18), dp(14), dp(18), dp(8)
+            height: dp(100)
+            padding: dp(18), dp(14), dp(18), dp(10)
             canvas.before:
                 Color:
-                    rgba: 1, 1, 1, 1
+                    rgba: hex('#0D47A1')
                 RoundedRectangle:
                     pos: self.x, self.y
-                    size: self.width, self.height + dp(20)
-                    radius: [0, 0, dp(24), dp(24)]
+                    size: self.width, self.height + dp(24)
+                    radius: [0, 0, dp(26), dp(26)]
                 Color:
-                    rgba: .84, .92, .99, 1
+                    rgba: hex('#42A5F5')
                 Line:
-                    points: [self.x, self.y, self.right, self.y]
-                    width: dp(1)
+                    points: [self.x + dp(16), self.y, self.right - dp(16), self.y]
+                    width: dp(1.5)
             Label:
                 text: 'Contacts'
                 bold: True
                 font_size: sp(24)
-                color: hex('#1E3A5F')
+                color: 1, 1, 1, 1
                 halign: 'left'
                 valign: 'bottom'
                 text_size: self.size
             Label:
                 text: ('Aucun contact' if app.total == 0 else str(int(app.total)) + (' contact' if app.total == 1 else ' contacts'))
                 font_size: sp(13.5)
-                color: hex('#4A78A6')
+                color: hex('#BBDEFB')
                 halign: 'left'
                 valign: 'top'
                 text_size: self.size
 
-        # Barre de recherche + bouton Favoris
+        # Barre de recherche blanche + bouton Favoris bleu lumineux
         BoxLayout:
             size_hint_y: None
             height: dp(46)
@@ -201,11 +201,11 @@ KV = """
             RoundButton:
                 text: 'Favoris' if not app.favoris_seuls else 'Tous'
                 size_hint_x: None
-                width: dp(86)
-                bg: hex('#7BB9EC') if not app.favoris_seuls else hex('#2B82D9')
+                width: dp(88)
+                bg: hex('#29B6F6') if not app.favoris_seuls else hex('#0D47A1')
                 on_release: app.basculer_filtre_favoris()
 
-        # Boutons Exporter / Importer
+        # Boutons Exporter (bleu lumineux) et Importer (bleu ciel)
         BoxLayout:
             size_hint_y: None
             height: dp(38)
@@ -213,21 +213,21 @@ KV = """
             spacing: dp(8)
             RoundButton:
                 text: 'Exporter'
-                bg: hex('#5AA6E5')
+                bg: hex('#1976D2')
                 on_release: app.exporter()
             RoundButton:
                 text: 'Importer'
-                bg: hex('#76B9EE')
+                bg: hex('#4FC3F7')
                 on_release: app.ouvrir_import()
 
-        # Zone centrale : Liste à gauche + Barre verticale A-Z à droite
+        # Zone centrale : Liste + Barre verticale A-Z à droite
         BoxLayout:
             orientation: 'horizontal'
             ScrollView:
                 id: scroll_contacts
                 do_scroll_x: False
-                bar_width: dp(2)
-                bar_color: hex('#8EC5F2')
+                bar_width: dp(3)
+                bar_color: hex('#42A5F5')
                 BoxLayout:
                     id: liste
                     orientation: 'vertical'
@@ -236,7 +236,7 @@ KV = """
                     spacing: dp(8)
                     padding: dp(14), dp(4), dp(6), dp(105)
 
-            # Barre alphabétique verticale à droite pour naviguer rapidement
+            # Barre alphabétique verticale à droite
             BoxLayout:
                 id: index_alpha
                 orientation: 'vertical'
@@ -245,13 +245,13 @@ KV = """
                 padding: 0, dp(4), dp(2), dp(72)
                 canvas.before:
                     Color:
-                        rgba: .92, .96, 1, .65
+                        rgba: hex('#E3F2FD')
                     RoundedRectangle:
                         pos: self.x, self.y + dp(68)
                         size: self.width, max(0, self.height - dp(72))
-                        radius: [dp(10)]
+                        radius: [dp(12)]
 
-    # Bouton flottant '+' bleu ciel
+    # Bouton flottant '+' bleu lumineux / bleu ciel
     Button:
         text: '+'
         font_size: sp(34)
@@ -265,12 +265,12 @@ KV = """
         color: 1, 1, 1, 1
         canvas.before:
             Color:
-                rgba: .22, .55, .85, .20
+                rgba: hex('#0D47A1') + [0.22]
             Ellipse:
                 pos: self.x - dp(1), self.y - dp(3)
                 size: self.width + dp(2), self.height + dp(2)
             Color:
-                rgba: hex('#3898EC') if self.state == 'normal' else hex('#2577C7')
+                rgba: hex('#2196F3') if self.state == 'normal' else hex('#0D47A1')
             Ellipse:
                 pos: self.pos
                 size: self.size
@@ -291,7 +291,7 @@ KV = """
         text: root.titre
         bold: True
         font_size: sp(19)
-        color: hex('#2577C7')
+        color: hex('#0D47A1')
         size_hint_y: None
         height: dp(34)
         halign: 'left'
@@ -305,7 +305,7 @@ KV = """
         halign: 'left'
         valign: 'middle'
         text_size: self.size
-        color: .38, .48, .58, 1
+        color: hex('#1E4E79')
     ChampTexte:
         id: champ_nom
         text: root.nom
@@ -318,7 +318,7 @@ KV = """
         halign: 'left'
         valign: 'middle'
         text_size: self.size
-        color: .38, .48, .58, 1
+        color: hex('#1E4E79')
     ChampNumero:
         id: champ_num
         text: root.numero
@@ -328,7 +328,7 @@ KV = """
         id: erreur
         text: ''
         font_size: sp(13)
-        color: .82, .22, .24, 1
+        color: hex('#1565C0')
         size_hint_y: None
         height: dp(22)
     BoxLayout:
@@ -337,25 +337,29 @@ KV = """
         spacing: dp(8)
         RoundButton:
             text: 'Supprimer'
-            bg: hex('#E57373')
+            bg: hex('#546E7A')
             opacity: 1 if root.cid else 0
             disabled: not root.cid
             on_release: root.supprimer()
         RoundButton:
             text: 'Annuler'
-            bg: hex('#90A4AE')
+            bg: hex('#90CAF9')
             on_release: root.fermer()
         RoundButton:
             text: 'Enregistrer'
-            bg: hex('#3898EC')
+            bg: hex('#1565C0')
             on_release: root.enregistrer(champ_nom.text, champ_num.text)
 """
 
-# Nuances de bleu ciel et bleu glacier douces pour les avatars
+# Nuances variées : bleu ciel, bleu lumineux, bleu azur et bleu foncé
 COULEURS = [
-    (0.84, 0.93, 1.00, 1), (0.78, 0.90, 0.99, 1), (0.82, 0.95, 0.98, 1),
-    (0.76, 0.87, 0.98, 1), (0.86, 0.92, 0.99, 1), (0.79, 0.92, 0.96, 1),
-    (0.83, 0.89, 0.98, 1),
+    (0.25, 0.65, 0.96, 1),  # Bleu ciel lumineux
+    (0.08, 0.35, 0.72, 1),  # Bleu foncé / roi
+    (0.16, 0.55, 0.88, 1),  # Bleu azur
+    (0.35, 0.75, 0.98, 1),  # Bleu ciel clair
+    (0.05, 0.25, 0.55, 1),  # Bleu marine profond
+    (0.13, 0.45, 0.82, 1),  # Bleu lumineux soutenu
+    (0.29, 0.69, 0.95, 1),  # Bleu ciel vif doux
 ]
 
 # Premiere ligne du texte exporte (sert a reconnaitre le format).
@@ -393,11 +397,11 @@ def contacts_depuis_texte(texte):
 
 
 class RoundButton(Button):
-    bg = ListProperty([0.35, 0.65, 0.90, 1])
+    bg = ListProperty([0.12, 0.53, 0.90, 1])
 
 
 class ChampTexte(TextInput):
-    fond = ListProperty([0.94, 0.97, 1.00, 1])
+    fond = ListProperty([0.92, 0.96, 1.0, 1])
 
 
 class ChampNumero(ChampTexte):
@@ -441,9 +445,9 @@ class Etoile(ButtonBehavior, Widget):
             sommets += [x, y, 0, 0]
         with self.canvas:
             if self.actif:
-                Color(0.22, 0.60, 0.92, 1)  # Bleu ciel soutenu quand favori
+                Color(0.12, 0.53, 0.90, 1)  # Bleu lumineux quand favori
             else:
-                Color(0.78, 0.85, 0.92, 1)  # Gris-bleu doux sinon
+                Color(0.74, 0.85, 0.96, 1)  # Bleu ciel pâle sinon
             Mesh(vertices=sommets, indices=list(range(len(sommets) // 4)),
                  mode="triangle_fan")
 
@@ -454,7 +458,7 @@ class ContactCard(ButtonBehavior, BoxLayout):
     numero = StringProperty("")
     favori = NumericProperty(0)
     initiale = StringProperty("?")
-    couleur = ListProperty([0.84, 0.93, 1.00, 1])
+    couleur = ListProperty([0.25, 0.65, 0.96, 1])
 
 
 class Racine(FloatLayout):
@@ -569,10 +573,10 @@ class RegistreApp(App):
     def message(self, titre, texte):
         contenu = BoxLayout(orientation="vertical", padding=dp(12), spacing=dp(12))
         etiquette = Label(text=texte, halign="center", valign="middle",
-                          color=(0.15, 0.22, 0.30, 1))
+                          color=(0.06, 0.16, 0.30, 1))
         etiquette.bind(size=lambda inst, taille: setattr(inst, "text_size", taille))
         bouton = RoundButton(text="OK", size_hint_y=None, height=dp(44),
-                             bg=[0.22, 0.60, 0.92, 1])
+                             bg=[0.08, 0.35, 0.72, 1])
         contenu.add_widget(etiquette)
         contenu.add_widget(bouton)
         fenetre = Popup(title=titre, content=contenu,
@@ -628,7 +632,7 @@ class RegistreApp(App):
                 message = "Aucun résultat."
             vide = Label(text=message, size_hint_y=None, height=dp(220),
                          halign="center", valign="middle",
-                         color=(0.45, 0.55, 0.66, 1), font_size="15sp")
+                         color=(0.24, 0.42, 0.64, 1), font_size="15sp")
             vide.bind(size=lambda inst, taille: setattr(inst, "text_size", taille))
             liste.add_widget(vide)
 
@@ -747,11 +751,11 @@ class RegistreApp(App):
             fenetre.dismiss()
             self.importer(texte)
 
-        annuler = RoundButton(text="Annuler", bg=[0.56, 0.68, 0.78, 1])
+        annuler = RoundButton(text="Annuler", bg=[0.35, 0.55, 0.75, 1])
         annuler.bind(on_release=fenetre.dismiss)
-        bouton_coller = RoundButton(text="Coller", bg=[0.47, 0.72, 0.92, 1])
+        bouton_coller = RoundButton(text="Coller", bg=[0.29, 0.69, 0.95, 1])
         bouton_coller.bind(on_release=coller)
-        ok = RoundButton(text="Importer", bg=[0.22, 0.60, 0.92, 1])
+        ok = RoundButton(text="Importer", bg=[0.08, 0.35, 0.72, 1])
         ok.bind(on_release=valider)
         boutons.add_widget(annuler)
         boutons.add_widget(bouton_coller)
@@ -791,3 +795,4 @@ class RegistreApp(App):
 
 if __name__ == "__main__":
     RegistreApp().run()
+
