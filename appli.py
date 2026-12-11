@@ -20,6 +20,7 @@ from kivy.properties import (BooleanProperty, ListProperty, NumericProperty,
 from kivy.uix.behaviors import ButtonBehavior
 from kivy.uix.boxlayout import BoxLayout
 from kivy.uix.button import Button
+from kivy.uix.filechooser import FileChooserListView
 from kivy.uix.floatlayout import FloatLayout
 from kivy.uix.label import Label
 from kivy.uix.modalview import ModalView
@@ -71,7 +72,7 @@ KV = """
             size: self.width, self.height
             radius: [self.height / 2.0]
         Color:
-            rgba: self.bg if self.state == 'normal' else [c * 0.88 for c in self.bg[:3]] + [1]
+            rgba: self.bg if self.state == 'normal' else [min(1.0, c * 1.15) for c in self.bg[:3]] + [1]
         RoundedRectangle:
             pos: self.pos
             size: self.size
@@ -84,7 +85,7 @@ KV = """
 
 <BoutonFavoriBarre>:
     size_hint_x: None
-    width: dp(96)
+    width: dp(98)
     canvas.before:
         Color:
             rgba: 0.06, 0.20, 0.42, .05
@@ -106,7 +107,7 @@ KV = """
     BoxLayout:
         pos: root.pos
         size: root.size
-        padding: dp(10), 0, dp(10), 0
+        padding: dp(9), 0, dp(9), 0
         spacing: dp(4)
         Label:
             text: 'Tous' if root.actif else 'Favoris'
@@ -118,7 +119,7 @@ KV = """
             text_size: self.size
         EtoileDoreeBarre:
             size_hint: None, None
-            size: dp(15), dp(15)
+            size: dp(16), dp(16)
             pos_hint: {'center_y': .5}
 
 <ChampTexte>:
@@ -159,7 +160,7 @@ KV = """
 
 <BoutonAppel>:
     size_hint: None, None
-    size: dp(80), dp(34)
+    size: dp(82), dp(34)
     pos_hint: {'center_y': .5}
     canvas.before:
         Color:
@@ -176,11 +177,11 @@ KV = """
     BoxLayout:
         pos: root.pos
         size: root.size
-        padding: dp(11), 0, dp(10), 0
+        padding: dp(10), 0, dp(10), 0
         spacing: dp(5)
         IconeTelephone:
             size_hint: None, None
-            size: dp(15), dp(15)
+            size: dp(16), dp(16)
             pos_hint: {'center_y': .5}
         Label:
             text: 'Appel'
@@ -262,12 +263,12 @@ KV = """
     FloatLayout:
         VagueEntete:
             size_hint_y: None
-            height: dp(105)
+            height: dp(108)
             pos_hint: {'top': 1, 'x': 0}
 
         BoxLayout:
             orientation: 'vertical'
-            padding: 0, dp(104), 0, 0
+            padding: 0, dp(108), 0, 0
             spacing: dp(10)
 
             BoxLayout:
@@ -352,13 +353,13 @@ KV = """
                     bg: hex('#0F4C9C')
                     fg: 1, 1, 1, 1
                     bordure: hex('#0F4C9C')
-                    on_release: app.sauvegarder_fichier()
+                    on_release: app.choisir_emplacement_sauvegarde()
                 PiluleAction:
                     text: 'Restaurer'
-                    bg: hex('#439CEF')
+                    bg: hex('#2B7DE9')
                     fg: 1, 1, 1, 1
-                    bordure: hex('#439CEF')
-                    on_release: app.restaurer_fichier()
+                    bordure: hex('#2B7DE9')
+                    on_release: app.choisir_emplacement_restauration()
                 BoutonFavoriBarre:
                     actif: app.favoris_seuls
                     on_release: app.basculer_filtre_favoris()
@@ -530,11 +531,31 @@ def contacts_depuis_sauvegarde(texte):
     return resultat
 
 
+def _points_etoile(cx, cy, r_ext):
+    r_int = r_ext * 0.42
+    pts = []
+    for i in range(10):
+        angle = math.pi / 2.0 + i * (math.pi / 5.0)
+        rayon = r_ext if i % 2 == 0 else r_int
+        pts.append((cx + rayon * math.cos(angle), cy + rayon * math.sin(angle)))
+    return pts
+
+
 class VagueEntete(Widget):
+    """Vague bleue haute definie avec liseret net et profondeur soignee."""
     def __init__(self, **kwargs):
         super().__init__(**kwargs)
         self.bind(pos=self.dessiner, size=self.dessiner)
         Clock.schedule_once(self.dessiner, 0)
+
+    def _courbe_vague(self, t, decalage_y=0.0):
+        val = (
+            0.44
+            + 0.14 * math.sin(t * math.pi * 1.15 - 0.35)
+            - 0.12 * (t ** 1.4)
+            + decalage_y
+        )
+        return max(0.14, min(0.88, val))
 
     def dessiner(self, *args):
         self.canvas.clear()
@@ -542,35 +563,42 @@ class VagueEntete(Widget):
             return
         w, h = self.width, self.height
         x0, y0 = self.x, self.y
-        steps = 48
+        steps = 80
 
-        vertices_claire = []
-        indices_claire = []
+        verts_arriere = []
+        idx_arriere = []
+        ligne_arriere = []
         for i in range(steps + 1):
             t = i / steps
             x = x0 + t * w
-            courbe = 0.24 + 0.54 * (t ** 1.35) - 0.06 * math.sin(t * math.pi * 1.3)
-            y_bas = y0 + h * max(0.08, min(0.92, courbe - 0.06))
-            y_haut = y0 + h
-            vertices_claire.extend([x, y_bas, 0, 0, x, y_haut, 0, 0])
-            indices_claire.extend([2 * i, 2 * i + 1])
+            y_vague = y0 + h * self._courbe_vague(t, decalage_y=0.07)
+            y_top = y0 + h
+            verts_arriere.extend([x, y_vague, 0, 0, x, y_top, 0, 0])
+            idx_arriere.extend([2 * i, 2 * i + 1])
+            ligne_arriere.extend([x, y_vague])
 
-        vertices_bleue = []
-        indices_bleue = []
+        verts_avant = []
+        idx_avant = []
+        ligne_avant = []
         for i in range(steps + 1):
             t = i / steps
             x = x0 + t * w
-            courbe = 0.30 + 0.56 * (t ** 1.35) - 0.06 * math.sin(t * math.pi * 1.3)
-            y_bas = y0 + h * max(0.12, min(0.95, courbe))
-            y_haut = y0 + h
-            vertices_bleue.extend([x, y_bas, 0, 0, x, y_haut, 0, 0])
-            indices_bleue.extend([2 * i, 2 * i + 1])
+            y_vague = y0 + h * self._courbe_vague(t, decalage_y=0.0)
+            y_top = y0 + h
+            verts_avant.extend([x, y_vague, 0, 0, x, y_top, 0, 0])
+            idx_avant.extend([2 * i, 2 * i + 1])
+            ligne_avant.extend([x, y_vague])
 
         with self.canvas:
-            Color(0.84, 0.91, 0.98, 1)
-            Mesh(vertices=vertices_claire, indices=indices_claire, mode="triangle_strip")
-            Color(0.08, 0.36, 0.75, 1)
-            Mesh(vertices=vertices_bleue, indices=indices_bleue, mode="triangle_strip")
+            Color(0.76, 0.87, 0.98, 1)
+            Mesh(vertices=verts_arriere, indices=idx_arriere, mode="triangle_strip")
+            Color(0.55, 0.76, 0.96, 1)
+            Line(points=ligne_arriere, width=dp(1.4), cap="round", joint="round")
+
+            Color(0.07, 0.35, 0.74, 1)
+            Mesh(vertices=verts_avant, indices=idx_avant, mode="triangle_strip")
+            Color(0.18, 0.52, 0.90, 1)
+            Line(points=ligne_avant, width=dp(1.8), cap="round", joint="round")
 
 
 class IconeLoupe(Widget):
@@ -591,6 +619,7 @@ class IconeLoupe(Widget):
 
 
 class IconeTelephone(Widget):
+    """Combine telephonique net et equilibre dessine en vectoriel."""
     def __init__(self, **kwargs):
         super().__init__(**kwargs)
         self.bind(pos=self.dessiner, size=self.dessiner)
@@ -599,23 +628,44 @@ class IconeTelephone(Widget):
     def dessiner(self, *args):
         self.canvas.clear()
         cx, cy = self.center
-        pts = []
-        for k in range(17):
-            ang = math.radians(135 + k * (180.0 / 16.0))
-            rx, ry = dp(5.4), dp(3.8)
-            x_rot = rx * math.cos(ang) * math.cos(math.radians(-42)) - ry * math.sin(ang) * math.sin(math.radians(-42))
-            y_rot = rx * math.cos(ang) * math.sin(math.radians(-42)) + ry * math.sin(ang) * math.cos(math.radians(-42))
-            pts.append((cx + x_rot, cy + y_rot))
+        angle_rot = math.radians(-40.0)
+        cos_r = math.cos(angle_rot)
+        sin_r = math.sin(angle_rot)
 
+        def rot(px, py):
+            return (
+                cx + px * cos_r - py * sin_r,
+                cy + px * sin_r + py * cos_r,
+            )
+
+        pts_arc = []
+        for k in range(25):
+            t = k / 24.0
+            ang = math.pi * (0.18 + 0.64 * t)
+            lx = dp(5.6) * math.cos(ang)
+            ly = dp(3.1) * math.sin(ang) + dp(0.6)
+            pts_arc.append(rot(lx, ly))
+
+        ext_gauche = rot(-dp(6.2), -dp(0.8))
+        ext_droite = rot(dp(6.2), -dp(0.8))
+
+        ligne_complete = [ext_gauche[0], ext_gauche[1]]
+        for x_p, y_p in pts_arc:
+            ligne_complete.extend([x_p, y_p])
+        ligne_complete.extend([ext_droite[0], ext_droite[1]])
+
+        ec_r = dp(2.4)
         with self.canvas:
-            Color(0.12, 0.42, 0.76, 1)
-            Ellipse(pos=(pts[0][0] - dp(2.0), pts[0][1] - dp(2.0)), size=(dp(4.0), dp(4.0)))
-            Ellipse(pos=(pts[-1][0] - dp(2.0), pts[-1][1] - dp(2.0)), size=(dp(4.0), dp(4.0)))
-            coords = [coord for pt in pts for coord in pt]
-            Line(points=coords, width=dp(2.0), cap="round", joint="round")
+            Color(0.10, 0.39, 0.73, 1)
+            Line(points=ligne_complete, width=dp(2.2), cap="round", joint="round")
+            Ellipse(pos=(ext_gauche[0] - ec_r, ext_gauche[1] - ec_r),
+                    size=(ec_r * 2.0, ec_r * 2.0))
+            Ellipse(pos=(ext_droite[0] - ec_r, ext_droite[1] - ec_r),
+                    size=(ec_r * 2.0, ec_r * 2.0))
 
 
 class EtoileDoreeBarre(Widget):
+    """Etoile doree bien definie et nette dans le bouton Favoris."""
     def __init__(self, **kwargs):
         super().__init__(**kwargs)
         self.bind(pos=self.dessiner, size=self.dessiner)
@@ -625,21 +675,18 @@ class EtoileDoreeBarre(Widget):
         self.canvas.clear()
         cx, cy = self.center
         r = min(self.width, self.height) * 0.48
-        points = []
-        for i in range(10):
-            angle = math.pi / 2 + i * math.pi / 5
-            rayon = r if i % 2 == 0 else r * 0.45
-            points.append((cx + rayon * math.cos(angle), cy + rayon * math.sin(angle)))
+        pts = _points_etoile(cx, cy, r)
         sommets = [cx, cy, 0, 0]
         contour = []
-        for x, y in points + [points[0]]:
-            sommets += [x, y, 0, 0]
-            contour += [x, y]
+        for x, y in pts + [pts[0]]:
+            sommets.extend([x, y, 0, 0])
+            contour.extend([x, y])
         with self.canvas:
-            Color(0.98, 0.72, 0.10, 1)
-            Mesh(vertices=sommets, indices=list(range(len(sommets) // 4)), mode="triangle_fan")
-            Color(0.85, 0.56, 0.04, 1)
-            Line(points=contour, width=dp(0.9))
+            Color(1.0, 0.76, 0.08, 1)
+            Mesh(vertices=sommets, indices=list(range(len(sommets) // 4)),
+                 mode="triangle_fan")
+            Color(0.82, 0.50, 0.02, 1)
+            Line(points=contour, width=dp(1.2), close=True, joint="round")
 
 
 class BoutonFavoriBarre(ButtonBehavior, FloatLayout):
@@ -675,6 +722,7 @@ class IndexLettre(Button):
 
 
 class Etoile(ButtonBehavior, Widget):
+    """Etoile de favori sur chaque carte contact."""
     actif = NumericProperty(0)
 
     def __init__(self, **kwargs):
@@ -685,27 +733,23 @@ class Etoile(ButtonBehavior, Widget):
     def dessiner(self, *args):
         self.canvas.clear()
         cx, cy = self.center
-        r = min(self.width, self.height) * 0.43
-        points = []
-        for i in range(10):
-            angle = math.pi / 2 + i * math.pi / 5
-            rayon = r if i % 2 == 0 else r * 0.45
-            points.append((cx + rayon * math.cos(angle), cy + rayon * math.sin(angle)))
+        r = min(self.width, self.height) * 0.44
+        pts = _points_etoile(cx, cy, r)
         sommets = [cx, cy, 0, 0]
         contour = []
-        for x, y in points + [points[0]]:
-            sommets += [x, y, 0, 0]
-            contour += [x, y]
+        for x, y in pts + [pts[0]]:
+            sommets.extend([x, y, 0, 0])
+            contour.extend([x, y])
         with self.canvas:
             if self.actif:
-                Color(0.98, 0.72, 0.10, 1)
+                Color(1.0, 0.76, 0.08, 1)
                 Mesh(vertices=sommets, indices=list(range(len(sommets) // 4)),
                      mode="triangle_fan")
-                Color(0.85, 0.56, 0.04, 1)
-                Line(points=contour, width=dp(1.0))
+                Color(0.82, 0.50, 0.02, 1)
+                Line(points=contour, width=dp(1.2), close=True, joint="round")
             else:
                 Color(0.24, 0.44, 0.68, 1)
-                Line(points=contour, width=dp(1.3))
+                Line(points=contour, width=dp(1.4), close=True, joint="round")
 
 
 class ContactCard(ButtonBehavior, BoxLayout):
@@ -827,18 +871,39 @@ class RegistreApp(App):
             self.fenetres.remove(fenetre)
 
     def message(self, titre, texte):
-        contenu = BoxLayout(orientation="vertical", padding=dp(12), spacing=dp(12))
-        etiquette = Label(text=texte, halign="center", valign="middle",
-                          color=(0.04, 0.15, 0.27, 1))
+        contenu = BoxLayout(orientation="vertical", padding=dp(14), spacing=dp(12))
+        with contenu.canvas.before:
+            Color(1, 1, 1, 1)
+            rect = RoundedRectangle(pos=contenu.pos, size=contenu.size, radius=[dp(18)])
+        contenu.bind(
+            pos=lambda inst, val: setattr(rect, "pos", val),
+            size=lambda inst, val: setattr(rect, "size", val),
+        )
+        etiquette = Label(
+            text=texte,
+            halign="center",
+            valign="middle",
+            color=(0.04, 0.15, 0.27, 1),
+            font_size=sp(14),
+        )
         etiquette.bind(size=lambda inst, taille: setattr(inst, "text_size", taille))
-        bouton = PiluleAction(text="OK", size_hint_y=None, height=dp(42),
-                              bg=[0.06, 0.30, 0.61, 1],
-                              fg=[1, 1, 1, 1],
-                              bordure=[0.06, 0.30, 0.61, 1])
+        bouton = PiluleAction(
+            text="OK",
+            size_hint_y=None,
+            height=dp(42),
+            bg=[0.06, 0.30, 0.61, 1],
+            fg=[1, 1, 1, 1],
+            bordure=[0.06, 0.30, 0.61, 1],
+        )
         contenu.add_widget(etiquette)
         contenu.add_widget(bouton)
-        fenetre = Popup(title=titre, content=contenu,
-                        size_hint=(0.88, None), height=dp(250))
+        fenetre = ModalView(
+            size_hint=(0.88, None),
+            height=dp(265),
+            background="",
+            background_color=(0, 0, 0, 0),
+        )
+        fenetre.add_widget(contenu)
         bouton.bind(on_release=fenetre.dismiss)
         self.afficher(fenetre)
 
@@ -953,16 +1018,38 @@ class RegistreApp(App):
     def _dossiers_sauvegarde(self):
         dossiers = []
         if platform == "android":
-            dossiers.extend([
+            for d in [
                 "/storage/emulated/0/Download",
                 "/storage/emulated/0/Documents",
-            ])
+                "/storage/emulated/0",
+            ]:
+                if os.path.isdir(d) and d not in dossiers:
+                    dossiers.append(d)
         else:
-            dossiers.append(os.path.join(os.path.expanduser("~"), "Downloads"))
-        dossiers.append(self.user_data_dir)
+            downloads = os.path.join(os.path.expanduser("~"), "Downloads")
+            if os.path.isdir(downloads):
+                dossiers.append(downloads)
+            home = os.path.expanduser("~")
+            if os.path.isdir(home) and home not in dossiers:
+                dossiers.append(home)
+        if self.user_data_dir and self.user_data_dir not in dossiers:
+            dossiers.append(self.user_data_dir)
         return dossiers
 
-    def sauvegarder_fichier(self):
+    def _demander_permissions_android(self):
+        if platform != "android":
+            return
+        try:
+            from android.permissions import Permission, request_permissions
+            request_permissions([
+                Permission.READ_EXTERNAL_STORAGE,
+                Permission.WRITE_EXTERNAL_STORAGE,
+            ])
+        except Exception:
+            pass
+
+    def choisir_emplacement_sauvegarde(self):
+        self._demander_permissions_android()
         contacts = self.db.execute(
             "SELECT nom, numero, favori FROM contacts ORDER BY nom COLLATE NOCASE"
         ).fetchall()
@@ -970,47 +1057,219 @@ class RegistreApp(App):
             self.message("Sauvegarder", "Aucun contact à sauvegarder.")
             return
 
+        dossiers = self._dossiers_sauvegarde()
+        chemin_depart = dossiers[0] if dossiers else os.getcwd()
+
+        contenu = BoxLayout(orientation="vertical", padding=dp(14), spacing=dp(10))
+        with contenu.canvas.before:
+            Color(1, 1, 1, 1)
+            rect = RoundedRectangle(pos=contenu.pos, size=contenu.size, radius=[dp(18)])
+        contenu.bind(
+            pos=lambda inst, val: setattr(rect, "pos", val),
+            size=lambda inst, val: setattr(rect, "size", val),
+        )
+
+        titre = Label(
+            text="Choisir le dossier de sauvegarde",
+            bold=True,
+            font_size=sp(16),
+            color=(0.04, 0.15, 0.27, 1),
+            size_hint_y=None,
+            height=dp(28),
+        )
+        champ_nom = ChampTexte(
+            text=NOM_FICHIER_BACKUP,
+            hint_text="Nom du fichier (ex. sauvegarde_contacts.txt)",
+            fond=[0.945, 0.965, 0.988, 1],
+        )
+        selecteur = FileChooserListView(
+            path=chemin_depart,
+            dirselect=True,
+            size_hint_y=1,
+        )
+
+        barre_dossiers = BoxLayout(size_hint_y=None, height=dp(36), spacing=dp(6))
+        for d in dossiers[:3]:
+            nom_court = os.path.basename(d) or "Stockage"
+            btn_d = PiluleAction(
+                text=nom_court,
+                bg=[0.88, 0.93, 0.98, 1],
+                fg=[0.04, 0.15, 0.27, 1],
+                bordure=[0.81, 0.88, 0.95, 1],
+            )
+            btn_d.bind(on_release=lambda inst, cible=d: setattr(selecteur, "path", cible))
+            barre_dossiers.add_widget(btn_d)
+
+        fenetre = ModalView(
+            size_hint=(0.94, 0.84),
+            background="",
+            background_color=(0, 0, 0, 0),
+        )
+
+        barre_bas = BoxLayout(size_hint_y=None, height=dp(44), spacing=dp(8))
+        btn_annuler = PiluleAction(
+            text="Annuler",
+            bg=[0.88, 0.93, 0.98, 1],
+            fg=[0.04, 0.15, 0.27, 1],
+            bordure=[0.81, 0.88, 0.95, 1],
+        )
+        btn_valider = PiluleAction(
+            text="Enregistrer ici",
+            bg=[0.06, 0.30, 0.61, 1],
+            fg=[1, 1, 1, 1],
+            bordure=[0.06, 0.30, 0.61, 1],
+        )
+
+        def valider_sauvegarde(*args):
+            dossier = selecteur.path
+            if selecteur.selection and os.path.isdir(selecteur.selection[0]):
+                dossier = selecteur.selection[0]
+            nom_f = (champ_nom.text or "").strip() or NOM_FICHIER_BACKUP
+            if not nom_f.lower().endswith(".txt"):
+                nom_f += ".txt"
+            chemin_final = os.path.join(dossier, nom_f)
+            fenetre.dismiss()
+            self._ecrire_sauvegarde_vers(chemin_final, contacts)
+
+        btn_annuler.bind(on_release=fenetre.dismiss)
+        btn_valider.bind(on_release=valider_sauvegarde)
+        barre_bas.add_widget(btn_annuler)
+        barre_bas.add_widget(btn_valider)
+
+        contenu.add_widget(titre)
+        contenu.add_widget(barre_dossiers)
+        contenu.add_widget(champ_nom)
+        contenu.add_widget(selecteur)
+        contenu.add_widget(barre_bas)
+        fenetre.add_widget(contenu)
+        self.afficher(fenetre)
+
+    def _ecrire_sauvegarde_vers(self, chemin_fichier, contacts):
         texte = texte_pour_sauvegarde(contacts)
-        for dossier in self._dossiers_sauvegarde():
-            try:
+        try:
+            dossier = os.path.dirname(chemin_fichier)
+            if dossier:
                 os.makedirs(dossier, exist_ok=True)
-                chemin = os.path.join(dossier, NOM_FICHIER_BACKUP)
-                with open(chemin, "w", encoding="utf-8") as fichier:
-                    fichier.write(texte)
+            with open(chemin_fichier, "w", encoding="utf-8") as fichier:
+                fichier.write(texte)
+            self.message(
+                "Sauvegarde réussie",
+                f"{len(contacts)} contact(s) enregistré(s) dans :\n"
+                f"{chemin_fichier}\n\n"
+                "Ce fichier reste sur votre stockage même après\n"
+                "désinstallation. Vous pourrez le sélectionner\n"
+                "avec « Restaurer »."
+            )
+        except Exception:
+            self.message(
+                "Sauvegarde impossible",
+                "Impossible d'écrire à cet emplacement.\n"
+                "Essayez le dossier Téléchargements (Download)."
+            )
+
+    def choisir_emplacement_restauration(self):
+        self._demander_permissions_android()
+        dossiers = self._dossiers_sauvegarde()
+        chemin_depart = dossiers[0] if dossiers else os.getcwd()
+
+        for d in dossiers:
+            candidat = os.path.join(d, NOM_FICHIER_BACKUP)
+            if os.path.isfile(candidat):
+                chemin_depart = d
+                break
+
+        contenu = BoxLayout(orientation="vertical", padding=dp(14), spacing=dp(10))
+        with contenu.canvas.before:
+            Color(1, 1, 1, 1)
+            rect = RoundedRectangle(pos=contenu.pos, size=contenu.size, radius=[dp(18)])
+        contenu.bind(
+            pos=lambda inst, val: setattr(rect, "pos", val),
+            size=lambda inst, val: setattr(rect, "size", val),
+        )
+
+        titre = Label(
+            text="Choisir le fichier de sauvegarde",
+            bold=True,
+            font_size=sp(16),
+            color=(0.04, 0.15, 0.27, 1),
+            size_hint_y=None,
+            height=dp(28),
+        )
+        selecteur = FileChooserListView(
+            path=chemin_depart,
+            filters=["*.txt", "*"],
+            size_hint_y=1,
+        )
+
+        barre_dossiers = BoxLayout(size_hint_y=None, height=dp(36), spacing=dp(6))
+        for d in dossiers[:3]:
+            nom_court = os.path.basename(d) or "Stockage"
+            btn_d = PiluleAction(
+                text=nom_court,
+                bg=[0.88, 0.93, 0.98, 1],
+                fg=[0.04, 0.15, 0.27, 1],
+                bordure=[0.81, 0.88, 0.95, 1],
+            )
+            btn_d.bind(on_release=lambda inst, cible=d: setattr(selecteur, "path", cible))
+            barre_dossiers.add_widget(btn_d)
+
+        fenetre = ModalView(
+            size_hint=(0.94, 0.84),
+            background="",
+            background_color=(0, 0, 0, 0),
+        )
+
+        barre_bas = BoxLayout(size_hint_y=None, height=dp(44), spacing=dp(8))
+        btn_annuler = PiluleAction(
+            text="Annuler",
+            bg=[0.88, 0.93, 0.98, 1],
+            fg=[0.04, 0.15, 0.27, 1],
+            bordure=[0.81, 0.88, 0.95, 1],
+        )
+        btn_restaurer = PiluleAction(
+            text="Restaurer ce fichier",
+            bg=[0.06, 0.30, 0.61, 1],
+            fg=[1, 1, 1, 1],
+            bordure=[0.06, 0.30, 0.61, 1],
+        )
+
+        def valider_restauration(*args):
+            fichier_choisi = None
+            if selecteur.selection and os.path.isfile(selecteur.selection[0]):
+                fichier_choisi = selecteur.selection[0]
+            else:
+                defaut = os.path.join(selecteur.path, NOM_FICHIER_BACKUP)
+                if os.path.isfile(defaut):
+                    fichier_choisi = defaut
+            if not fichier_choisi:
                 self.message(
-                    "Sauvegarde réussie",
-                    f"{len(contacts)} contact(s) enregistré(s) dans :\n"
-                    f"{chemin}\n\n"
-                    "Copiez ce fichier vers votre autre téléphone\n"
-                    "puis appuyez sur « Restaurer »."
+                    "Fichier introuvable",
+                    "Sélectionnez un fichier .txt dans la liste\n"
+                    "ou vérifiez le dossier choisi."
                 )
                 return
+            fenetre.dismiss()
+            try:
+                with open(fichier_choisi, "r", encoding="utf-8") as f:
+                    texte = f.read()
+                self._importer_texte(texte)
             except Exception:
-                continue
+                self.message(
+                    "Lecture impossible",
+                    "Impossible de lire le fichier sélectionné."
+                )
 
-        self.message(
-            "Sauvegarde impossible",
-            "Impossible d'écrire le fichier sur ce téléphone."
-        )
+        btn_annuler.bind(on_release=fenetre.dismiss)
+        btn_restaurer.bind(on_release=valider_restauration)
+        barre_bas.add_widget(btn_annuler)
+        barre_bas.add_widget(btn_restaurer)
 
-    def restaurer_fichier(self):
-        for dossier in self._dossiers_sauvegarde():
-            chemin = os.path.join(dossier, NOM_FICHIER_BACKUP)
-            if os.path.isfile(chemin):
-                try:
-                    with open(chemin, "r", encoding="utf-8") as fichier:
-                        texte = fichier.read()
-                    self._importer_texte(texte)
-                    return
-                except Exception:
-                    pass
-
-        self.message(
-            "Fichier introuvable",
-            f"Placez le fichier « {NOM_FICHIER_BACKUP} »\n"
-            "dans le dossier Téléchargements (Download)\n"
-            "de ce téléphone, puis réessayez."
-        )
+        contenu.add_widget(titre)
+        contenu.add_widget(barre_dossiers)
+        contenu.add_widget(selecteur)
+        contenu.add_widget(barre_bas)
+        fenetre.add_widget(contenu)
+        self.afficher(fenetre)
 
     def _importer_texte(self, texte):
         valides = contacts_depuis_sauvegarde(texte)
@@ -1043,5 +1302,6 @@ class RegistreApp(App):
 
 if __name__ == "__main__":
     RegistreApp().run()
+
 
 
