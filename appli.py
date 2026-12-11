@@ -149,7 +149,7 @@ KV = """
     size_hint_y: 1
     font_size: sp(9.5)
     bold: True
-    color: hex('#2B76C4')
+    color: hex('#7BAEDB') if root.selectionnee else hex('#2B76C4')
     background_normal: ''
     background_down: ''
     background_color: 0, 0, 0, 0
@@ -157,37 +157,42 @@ KV = """
 
 <BoutonAppel>:
     size_hint: None, None
-    size: dp(82), dp(34)
+    size: dp(78), dp(34)
     pos_hint: {'center_y': .5}
     canvas.before:
         Color:
-            rgba: hex('#E3F1FD') if self.state == 'normal' else hex('#C7E1FA')
+            rgba: 0.14, 0.56, 0.96, .18
+        RoundedRectangle:
+            pos: self.x, self.y - dp(1.5)
+            size: self.width, self.height
+            radius: [dp(17)]
+        Color:
+            rgba: hex('#64B5F6') if self.state == 'normal' else hex('#42A5F5')
         RoundedRectangle:
             pos: self.pos
             size: self.size
             radius: [dp(17)]
         Color:
-            rgba: hex('#C4DFF9')
+            rgba: 1, 1, 1, .42
+        RoundedRectangle:
+            pos: self.x + dp(4), self.y + self.height * 0.56
+            size: max(0, self.width - dp(8)), max(0, self.height * 0.34)
+            radius: [dp(10)]
+        Color:
+            rgba: hex('#B3E0FF')
         Line:
             rounded_rectangle: [self.x, self.y, self.width, self.height, dp(17)]
-            width: dp(0.8)
-    BoxLayout:
+            width: dp(1.1)
+    Label:
         pos: root.pos
         size: root.size
-        padding: dp(10), 0, dp(10), 0
-        spacing: dp(5)
-        IconeTelephone:
-            size_hint: None, None
-            size: dp(16), dp(16)
-            pos_hint: {'center_y': .5}
-        Label:
-            text: 'Appel'
-            bold: True
-            font_size: sp(12.5)
-            color: hex('#1E6BB8')
-            halign: 'left'
-            valign: 'middle'
-            text_size: self.size
+        text: 'Appel'
+        bold: True
+        font_size: sp(12.5)
+        color: 1, 1, 1, 1
+        halign: 'center'
+        valign: 'middle'
+        text_size: self.size
 
 <ContactCard>:
     size_hint_y: None
@@ -260,12 +265,12 @@ KV = """
     FloatLayout:
         VagueEntete:
             size_hint_y: None
-            height: dp(108)
+            height: dp(112)
             pos_hint: {'top': 1, 'x': 0}
 
         BoxLayout:
             orientation: 'vertical'
-            padding: 0, dp(108), 0, 0
+            padding: 0, dp(112), 0, 0
             spacing: dp(10)
 
             BoxLayout:
@@ -529,30 +534,108 @@ def contacts_depuis_sauvegarde(texte):
 
 
 def _points_etoile(cx, cy, r_ext):
-    r_int = r_ext * 0.42
+    """Calcule 10 sommets parfaitement symetriques d'une etoile a 5 branches."""
+    r_int = r_ext * 0.382
     pts = []
     for i in range(10):
         angle = math.pi / 2.0 + i * (math.pi / 5.0)
         rayon = r_ext if i % 2 == 0 else r_int
-        pts.append((cx + rayon * math.cos(angle), cy + rayon * math.sin(angle)))
+        pts.append((
+            cx + rayon * math.cos(angle),
+            cy + rayon * math.sin(angle),
+        ))
     return pts
 
 
+def _dessiner_etoile_soignee(canvas, cx, cy, r_ext, active=True):
+    """Dessine une etoile symetrique avec relief, eclat brillant et fin contour."""
+    pts = _points_etoile(cx, cy, r_ext)
+    sommets_fan = [cx, cy, 0, 0]
+    contour = []
+    for x, y in pts + [pts[0]]:
+        sommets_fan.extend([x, y, 0, 0])
+        contour.extend([x, y])
+
+    sommet_haut = pts[0]
+    eclat_r = max(dp(1.2), r_ext * 0.16)
+    eclat_x = sommet_haut[0] - r_ext * 0.08
+    eclat_y = sommet_haut[1] - r_ext * 0.28
+
+    with canvas:
+        if active:
+            Color(1.0, 0.68, 0.02, 0.24)
+            Ellipse(
+                pos=(cx - r_ext * 1.18, cy - r_ext * 1.18),
+                size=(r_ext * 2.36, r_ext * 2.36),
+            )
+            Color(1.0, 0.78, 0.08, 1)
+            Mesh(
+                vertices=sommets_fan,
+                indices=list(range(len(sommets_fan) // 4)),
+                mode="triangle_fan",
+            )
+            Color(1.0, 0.94, 0.62, 0.85)
+            Ellipse(
+                pos=(eclat_x - eclat_r, eclat_y - eclat_r),
+                size=(eclat_r * 2.0, eclat_r * 2.0),
+            )
+            Color(0.84, 0.48, 0.01, 1)
+            Line(
+                points=contour,
+                width=dp(1.15),
+                close=True,
+                cap="round",
+                joint="round",
+            )
+        else:
+            Color(0.90, 0.95, 1.0, 0.75)
+            Mesh(
+                vertices=sommets_fan,
+                indices=list(range(len(sommets_fan) // 4)),
+                mode="triangle_fan",
+            )
+            Color(0.22, 0.45, 0.72, 1)
+            Line(
+                points=contour,
+                width=dp(1.25),
+                close=True,
+                cap="round",
+                joint="round",
+            )
+
+
 class VagueEntete(Widget):
-    """Vague bleue haute definie avec liseret net et profondeur soignee."""
+    """Vague bleue multi-couches bien ondulee avec eclat superieur et liserets fins."""
     def __init__(self, **kwargs):
         super().__init__(**kwargs)
         self.bind(pos=self.dessiner, size=self.dessiner)
         Clock.schedule_once(self.dessiner, 0)
 
-    def _courbe_vague(self, t, decalage_y=0.0):
-        val = (
-            0.44
-            + 0.14 * math.sin(t * math.pi * 1.15 - 0.35)
-            - 0.12 * (t ** 1.4)
-            + decalage_y
-        )
-        return max(0.14, min(0.88, val))
+    def _courbe_vague(self, t, phase=0.0, amplitude=0.13, base_y=0.46, pente=-0.06):
+        onde_principale = amplitude * math.sin(t * math.pi * 2.25 + phase)
+        onde_secondaire = (amplitude * 0.34) * math.cos(t * math.pi * 4.5 - phase * 0.7)
+        val = base_y + onde_principale + onde_secondaire + pente * t
+        return max(0.14, min(0.86, val))
+
+    def _construire_couche(self, w, h, x0, y0, steps, phase, amplitude, base_y, pente):
+        verts = []
+        indices = []
+        ligne = []
+        for i in range(steps + 1):
+            t = i / steps
+            x = x0 + t * w
+            y_vague = y0 + h * self._courbe_vague(
+                t,
+                phase=phase,
+                amplitude=amplitude,
+                base_y=base_y,
+                pente=pente,
+            )
+            y_top = y0 + h
+            verts.extend([x, y_vague, 0, 0, x, y_top, 0, 0])
+            indices.extend([2 * i, 2 * i + 1])
+            ligne.extend([x, y_vague])
+        return verts, indices, ligne
 
     def dessiner(self, *args):
         self.canvas.clear()
@@ -560,42 +643,36 @@ class VagueEntete(Widget):
             return
         w, h = self.width, self.height
         x0, y0 = self.x, self.y
-        steps = 80
+        steps = 120
 
-        verts_arriere = []
-        idx_arriere = []
-        ligne_arriere = []
-        for i in range(steps + 1):
-            t = i / steps
-            x = x0 + t * w
-            y_vague = y0 + h * self._courbe_vague(t, decalage_y=0.07)
-            y_top = y0 + h
-            verts_arriere.extend([x, y_vague, 0, 0, x, y_top, 0, 0])
-            idx_arriere.extend([2 * i, 2 * i + 1])
-            ligne_arriere.extend([x, y_vague])
-
-        verts_avant = []
-        idx_avant = []
-        ligne_avant = []
-        for i in range(steps + 1):
-            t = i / steps
-            x = x0 + t * w
-            y_vague = y0 + h * self._courbe_vague(t, decalage_y=0.0)
-            y_top = y0 + h
-            verts_avant.extend([x, y_vague, 0, 0, x, y_top, 0, 0])
-            idx_avant.extend([2 * i, 2 * i + 1])
-            ligne_avant.extend([x, y_vague])
+        v_fond, i_fond, l_fond = self._construire_couche(
+            w, h, x0, y0, steps,
+            phase=-0.45, amplitude=0.14, base_y=0.53, pente=-0.04,
+        )
+        v_milieu, i_milieu, l_milieu = self._construire_couche(
+            w, h, x0, y0, steps,
+            phase=0.35, amplitude=0.13, base_y=0.46, pente=-0.07,
+        )
+        v_avant, i_avant, l_avant = self._construire_couche(
+            w, h, x0, y0, steps,
+            phase=1.15, amplitude=0.12, base_y=0.40, pente=-0.05,
+        )
 
         with self.canvas:
-            Color(0.76, 0.87, 0.98, 1)
-            Mesh(vertices=verts_arriere, indices=idx_arriere, mode="triangle_strip")
-            Color(0.55, 0.76, 0.96, 1)
-            Line(points=ligne_arriere, width=dp(1.4), cap="round", joint="round")
+            Color(0.74, 0.87, 0.99, 1)
+            Mesh(vertices=v_fond, indices=i_fond, mode="triangle_strip")
+            Color(0.56, 0.78, 0.97, 1)
+            Line(points=l_fond, width=dp(1.25), cap="round", joint="round")
 
-            Color(0.07, 0.35, 0.74, 1)
-            Mesh(vertices=verts_avant, indices=idx_avant, mode="triangle_strip")
-            Color(0.18, 0.52, 0.90, 1)
-            Line(points=ligne_avant, width=dp(1.8), cap="round", joint="round")
+            Color(0.16, 0.49, 0.88, 1)
+            Mesh(vertices=v_milieu, indices=i_milieu, mode="triangle_strip")
+            Color(0.45, 0.73, 0.98, 1)
+            Line(points=l_milieu, width=dp(1.35), cap="round", joint="round")
+
+            Color(0.06, 0.33, 0.72, 1)
+            Mesh(vertices=v_avant, indices=i_avant, mode="triangle_strip")
+            Color(0.38, 0.72, 1.0, 1)
+            Line(points=l_avant, width=dp(1.85), cap="round", joint="round")
 
 
 class IconeLoupe(Widget):
@@ -615,54 +692,8 @@ class IconeLoupe(Widget):
                          cx + r * 1.55, cy - r * 1.55], width=dp(1.7))
 
 
-class IconeTelephone(Widget):
-    """Combine telephonique net et equilibre dessine en vectoriel."""
-    def __init__(self, **kwargs):
-        super().__init__(**kwargs)
-        self.bind(pos=self.dessiner, size=self.dessiner)
-        Clock.schedule_once(self.dessiner, 0)
-
-    def dessiner(self, *args):
-        self.canvas.clear()
-        cx, cy = self.center
-        angle_rot = math.radians(-40.0)
-        cos_r = math.cos(angle_rot)
-        sin_r = math.sin(angle_rot)
-
-        def rot(px, py):
-            return (
-                cx + px * cos_r - py * sin_r,
-                cy + px * sin_r + py * cos_r,
-            )
-
-        pts_arc = []
-        for k in range(25):
-            t = k / 24.0
-            ang = math.pi * (0.18 + 0.64 * t)
-            lx = dp(5.6) * math.cos(ang)
-            ly = dp(3.1) * math.sin(ang) + dp(0.6)
-            pts_arc.append(rot(lx, ly))
-
-        ext_gauche = rot(-dp(6.2), -dp(0.8))
-        ext_droite = rot(dp(6.2), -dp(0.8))
-
-        ligne_complete = [ext_gauche[0], ext_gauche[1]]
-        for x_p, y_p in pts_arc:
-            ligne_complete.extend([x_p, y_p])
-        ligne_complete.extend([ext_droite[0], ext_droite[1]])
-
-        ec_r = dp(2.4)
-        with self.canvas:
-            Color(0.10, 0.39, 0.73, 1)
-            Line(points=ligne_complete, width=dp(2.2), cap="round", joint="round")
-            Ellipse(pos=(ext_gauche[0] - ec_r, ext_gauche[1] - ec_r),
-                    size=(ec_r * 2.0, ec_r * 2.0))
-            Ellipse(pos=(ext_droite[0] - ec_r, ext_droite[1] - ec_r),
-                    size=(ec_r * 2.0, ec_r * 2.0))
-
-
 class EtoileDoreeBarre(Widget):
-    """Etoile doree bien definie et nette dans le bouton Favoris."""
+    """Etoile doree brillante et symetrique dans le bouton Favoris."""
     def __init__(self, **kwargs):
         super().__init__(**kwargs)
         self.bind(pos=self.dessiner, size=self.dessiner)
@@ -670,20 +701,11 @@ class EtoileDoreeBarre(Widget):
 
     def dessiner(self, *args):
         self.canvas.clear()
+        if self.width <= 0 or self.height <= 0:
+            return
         cx, cy = self.center
         r = min(self.width, self.height) * 0.48
-        pts = _points_etoile(cx, cy, r)
-        sommets = [cx, cy, 0, 0]
-        contour = []
-        for x, y in pts + [pts[0]]:
-            sommets.extend([x, y, 0, 0])
-            contour.extend([x, y])
-        with self.canvas:
-            Color(1.0, 0.76, 0.08, 1)
-            Mesh(vertices=sommets, indices=list(range(len(sommets) // 4)),
-                 mode="triangle_fan")
-            Color(0.82, 0.50, 0.02, 1)
-            Line(points=contour, width=dp(1.2), close=True, joint="round")
+        _dessiner_etoile_soignee(self.canvas, cx, cy, r, active=True)
 
 
 class BoutonFavoriBarre(ButtonBehavior, FloatLayout):
@@ -715,11 +737,11 @@ class SectionLettre(BoxLayout):
 
 
 class IndexLettre(Button):
-    pass
+    selectionnee = BooleanProperty(False)
 
 
 class Etoile(ButtonBehavior, Widget):
-    """Etoile de favori sur chaque carte contact."""
+    """Etoile de favori symetrique et brillante sur chaque carte contact."""
     actif = NumericProperty(0)
 
     def __init__(self, **kwargs):
@@ -729,24 +751,11 @@ class Etoile(ButtonBehavior, Widget):
 
     def dessiner(self, *args):
         self.canvas.clear()
+        if self.width <= 0 or self.height <= 0:
+            return
         cx, cy = self.center
-        r = min(self.width, self.height) * 0.44
-        pts = _points_etoile(cx, cy, r)
-        sommets = [cx, cy, 0, 0]
-        contour = []
-        for x, y in pts + [pts[0]]:
-            sommets.extend([x, y, 0, 0])
-            contour.extend([x, y])
-        with self.canvas:
-            if self.actif:
-                Color(1.0, 0.76, 0.08, 1)
-                Mesh(vertices=sommets, indices=list(range(len(sommets) // 4)),
-                     mode="triangle_fan")
-                Color(0.82, 0.50, 0.02, 1)
-                Line(points=contour, width=dp(1.2), close=True, joint="round")
-            else:
-                Color(0.24, 0.44, 0.68, 1)
-                Line(points=contour, width=dp(1.4), close=True, joint="round")
+        r = min(self.width, self.height) * 0.42
+        _dessiner_etoile_soignee(self.canvas, cx, cy, r, active=bool(self.actif))
 
 
 class ContactCard(ButtonBehavior, BoxLayout):
@@ -817,6 +826,8 @@ class RegistreApp(App):
         self.db.commit()
         self.fenetres = []
         self.sections = {}
+        self.index_boutons = {}
+        self.lettre_active = None
         self._activity_result_bound = False
         self._contacts_en_attente_sauvegarde = None
         self.racine = Racine()
@@ -827,12 +838,17 @@ class RegistreApp(App):
     def _construire_index_alphabetique(self):
         barre = self.racine.ids.index_alpha
         barre.clear_widgets()
+        self.index_boutons.clear()
         for lettre in list(string.ascii_uppercase) + ["#"]:
             btn = IndexLettre(text=lettre)
             btn.bind(on_release=lambda inst, l=lettre: self.aller_a_lettre(l))
             barre.add_widget(btn)
+            self.index_boutons[lettre] = btn
 
     def aller_a_lettre(self, lettre):
+        self.lettre_active = lettre
+        for l, btn in self.index_boutons.items():
+            btn.selectionnee = (l == lettre)
         cible = self.sections.get(lettre)
         if cible is not None:
             self.racine.ids.scroll_contacts.scroll_to(
@@ -1203,5 +1219,6 @@ class RegistreApp(App):
 
 if __name__ == "__main__":
     RegistreApp().run()
+
 
 
