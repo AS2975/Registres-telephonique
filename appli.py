@@ -1,7 +1,6 @@
 """Registre Telephonique - application Kivy pour Android (et PC).
 Fonctions : ajouter, modifier, supprimer, rechercher, favoris, appeler,
-et sauvegarder/restaurer via un fichier pour transferer les contacts
-vers un autre telephone.
+et sauvegarder/restaurer via le gestionnaire de fichiers Android (ou local).
 Les donnees sont stockees dans une base SQLite locale.
 """
 import math
@@ -14,17 +13,15 @@ from kivy.clock import Clock
 from kivy.core.window import Window
 from kivy.graphics import Color, Ellipse, Line, Mesh, RoundedRectangle
 from kivy.lang import Builder
-from kivy.metrics import dp
+from kivy.metrics import dp, sp
 from kivy.properties import (BooleanProperty, ListProperty, NumericProperty,
                              StringProperty)
 from kivy.uix.behaviors import ButtonBehavior
 from kivy.uix.boxlayout import BoxLayout
 from kivy.uix.button import Button
-from kivy.uix.filechooser import FileChooserListView
 from kivy.uix.floatlayout import FloatLayout
 from kivy.uix.label import Label
 from kivy.uix.modalview import ModalView
-from kivy.uix.popup import Popup
 from kivy.uix.textinput import TextInput
 from kivy.uix.widget import Widget
 from kivy.utils import platform
@@ -820,6 +817,8 @@ class RegistreApp(App):
         self.db.commit()
         self.fenetres = []
         self.sections = {}
+        self._activity_result_bound = False
+        self._contacts_en_attente_sauvegarde = None
         self.racine = Racine()
         self._construire_index_alphabetique()
         Clock.schedule_once(lambda dt: self.rafraichir(), 0)
@@ -842,6 +841,7 @@ class RegistreApp(App):
 
     def on_start(self):
         Window.bind(on_keyboard=self.touche_clavier)
+        self._lier_resultat_activite_android()
 
     def touche_clavier(self, fenetre, touche, *args):
         if touche == 27 and self.fenetres:
@@ -871,7 +871,7 @@ class RegistreApp(App):
             self.fenetres.remove(fenetre)
 
     def message(self, titre, texte):
-        contenu = BoxLayout(orientation="vertical", padding=dp(14), spacing=dp(12))
+        contenu = BoxLayout(orientation="vertical", padding=dp(16), spacing=dp(12))
         with contenu.canvas.before:
             Color(1, 1, 1, 1)
             rect = RoundedRectangle(pos=contenu.pos, size=contenu.size, radius=[dp(18)])
@@ -879,6 +879,17 @@ class RegistreApp(App):
             pos=lambda inst, val: setattr(rect, "pos", val),
             size=lambda inst, val: setattr(rect, "size", val),
         )
+        titre_lbl = Label(
+            text=titre,
+            bold=True,
+            size_hint_y=None,
+            height=dp(26),
+            halign="center",
+            valign="middle",
+            color=(0.06, 0.30, 0.61, 1),
+            font_size=sp(16),
+        )
+        titre_lbl.bind(size=lambda inst, taille: setattr(inst, "text_size", taille))
         etiquette = Label(
             text=texte,
             halign="center",
@@ -895,6 +906,7 @@ class RegistreApp(App):
             fg=[1, 1, 1, 1],
             bordure=[0.06, 0.30, 0.61, 1],
         )
+        contenu.add_widget(titre_lbl)
         contenu.add_widget(etiquette)
         contenu.add_widget(bouton)
         fenetre = ModalView(
@@ -1015,41 +1027,82 @@ class RegistreApp(App):
             self.message("Appel impossible",
                          "Le composeur du téléphone\nn'a pas pu être ouvert.")
 
-    def _dossiers_sauvegarde(self):
-        dossiers = []
-        if platform == "android":
-            for d in [
-                "/storage/emulated/0/Download",
-                "/storage/emulated/0/Documents",
-                "/storage/emulated/0",
-            ]:
-                if os.path.isdir(d) and d not in dossiers:
-                    dossiers.append(d)
-        else:
-            downloads = os.path.join(os.path.expanduser("~"), "Downloads")
-            if os.path.isdir(downloads):
-                dossiers.append(downloads)
-            home = os.path.expanduser("~")
-            if os.path.isdir(home) and home not in dossiers:
-                dossiers.append(home)
-        if self.user_data_dir and self.user_data_dir not in dossiers:
-            dossiers.append(self.user_data_dir)
-        return dossiers
-
-    def _demander_permissions_android(self):
-        if platform != "android":
+    def _lier_resultat_activite_android(self):
+        if platform != "android" or self._activity_result_bound:
             return
         try:
-            from android.permissions import Permission, request_permissions
-            request_permissions([
-                Permission.READ_EXTERNAL_STORAGE,
-                Permission.WRITE_EXTERNAL_STORAGE,
-            ])
+            from android import activity
+            activity.bind(on_activity_result=self._on_activity_result)
+            self._activity_result_bound = True
         except Exception:
             pass
 
+    def _on_activity_result(self, request_code, result_code, intent):
+        if platform != "android":
+            return
+        try:
+            from jnius import autoclass
+            Activity = autoclass("android.app.Activity")
+            PythonActivity = autoclass("org.kivy.android.PythonActivity")
+            if result_code != Activity.RESULT_OK or intent is None:
+                return
+            uri = intent.getData()
+            if uri is None:
+                return
+            resolver = PythonActivity.mActivity.getContentResolver()
+
+            if request_code == 101:
+                contacts = self._contacts_en_attente_sauvegarde
+                if contacts is None:
+                    contacts = self.db.execute(
+                        "SELECT nom, numero, favori FROM contacts ORDER BY nom COLLATE NOCASE"
+                    ).fetchall()
+                donnees = texte_pour_sauvegarde(contacts).encode("utf-8")
+                out_stream = resolver.openOutputStream(uri, "wt")
+                if out_stream is None:
+                    out_stream = resolver.openOutputStream(uri)
+                if out_stream is not None:
+                    out_stream.write(donnees)
+                    out_stream.flush()
+                    out_stream.close()
+                    self._contacts_en_attente_sauvegarde = None
+                    Clock.schedule_once(
+                        lambda dt, n=len(contacts): self.message(
+                            "Sauvegarde réussie",
+                            f"{n} contact(s) enregistré(s)\ndans l'emplacement choisi."
+                        ),
+                        0.1,
+                    )
+
+            elif request_code == 102:
+                in_stream = resolver.openInputStream(uri)
+                if in_stream is not None:
+                    BufferedReader = autoclass("java.io.BufferedReader")
+                    InputStreamReader = autoclass("java.io.InputStreamReader")
+                    StringBuilder = autoclass("java.lang.StringBuilder")
+                    reader = BufferedReader(InputStreamReader(in_stream, "UTF-8"))
+                    sb = StringBuilder()
+                    ligne = reader.readLine()
+                    while ligne is not None:
+                        sb.append(ligne).append("\n")
+                        ligne = reader.readLine()
+                    reader.close()
+                    in_stream.close()
+                    contenu_lu = sb.toString()
+                    Clock.schedule_once(
+                        lambda dt, txt=contenu_lu: self._importer_texte(txt),
+                        0.1,
+                    )
+        except Exception:
+            Clock.schedule_once(
+                lambda dt: self.message(
+                    "Erreur fichier",
+                    "Impossible d'accéder au fichier sélectionné."
+                ),
+                0.1,
+            )
+
     def choisir_emplacement_sauvegarde(self):
-        self._demander_permissions_android()
         contacts = self.db.execute(
             "SELECT nom, numero, favori FROM contacts ORDER BY nom COLLATE NOCASE"
         ).fetchall()
@@ -1057,219 +1110,67 @@ class RegistreApp(App):
             self.message("Sauvegarder", "Aucun contact à sauvegarder.")
             return
 
-        dossiers = self._dossiers_sauvegarde()
-        chemin_depart = dossiers[0] if dossiers else os.getcwd()
+        self._contacts_en_attente_sauvegarde = contacts
 
-        contenu = BoxLayout(orientation="vertical", padding=dp(14), spacing=dp(10))
-        with contenu.canvas.before:
-            Color(1, 1, 1, 1)
-            rect = RoundedRectangle(pos=contenu.pos, size=contenu.size, radius=[dp(18)])
-        contenu.bind(
-            pos=lambda inst, val: setattr(rect, "pos", val),
-            size=lambda inst, val: setattr(rect, "size", val),
-        )
+        if platform == "android":
+            try:
+                self._lier_resultat_activite_android()
+                from jnius import autoclass
+                Intent = autoclass("android.content.Intent")
+                PythonActivity = autoclass("org.kivy.android.PythonActivity")
+                intent = Intent(Intent.ACTION_CREATE_DOCUMENT)
+                intent.addCategory(Intent.CATEGORY_OPENABLE)
+                intent.setType("text/plain")
+                intent.putExtra(Intent.EXTRA_TITLE, NOM_FICHIER_BACKUP)
+                PythonActivity.mActivity.startActivityForResult(intent, 101)
+                return
+            except Exception:
+                pass
 
-        titre = Label(
-            text="Choisir le dossier de sauvegarde",
-            bold=True,
-            font_size=sp(16),
-            color=(0.04, 0.15, 0.27, 1),
-            size_hint_y=None,
-            height=dp(28),
-        )
-        champ_nom = ChampTexte(
-            text=NOM_FICHIER_BACKUP,
-            hint_text="Nom du fichier (ex. sauvegarde_contacts.txt)",
-            fond=[0.945, 0.965, 0.988, 1],
-        )
-        selecteur = FileChooserListView(
-            path=chemin_depart,
-            dirselect=True,
-            size_hint_y=1,
-        )
-
-        barre_dossiers = BoxLayout(size_hint_y=None, height=dp(36), spacing=dp(6))
-        for d in dossiers[:3]:
-            nom_court = os.path.basename(d) or "Stockage"
-            btn_d = PiluleAction(
-                text=nom_court,
-                bg=[0.88, 0.93, 0.98, 1],
-                fg=[0.04, 0.15, 0.27, 1],
-                bordure=[0.81, 0.88, 0.95, 1],
-            )
-            btn_d.bind(on_release=lambda inst, cible=d: setattr(selecteur, "path", cible))
-            barre_dossiers.add_widget(btn_d)
-
-        fenetre = ModalView(
-            size_hint=(0.94, 0.84),
-            background="",
-            background_color=(0, 0, 0, 0),
-        )
-
-        barre_bas = BoxLayout(size_hint_y=None, height=dp(44), spacing=dp(8))
-        btn_annuler = PiluleAction(
-            text="Annuler",
-            bg=[0.88, 0.93, 0.98, 1],
-            fg=[0.04, 0.15, 0.27, 1],
-            bordure=[0.81, 0.88, 0.95, 1],
-        )
-        btn_valider = PiluleAction(
-            text="Enregistrer ici",
-            bg=[0.06, 0.30, 0.61, 1],
-            fg=[1, 1, 1, 1],
-            bordure=[0.06, 0.30, 0.61, 1],
-        )
-
-        def valider_sauvegarde(*args):
-            dossier = selecteur.path
-            if selecteur.selection and os.path.isdir(selecteur.selection[0]):
-                dossier = selecteur.selection[0]
-            nom_f = (champ_nom.text or "").strip() or NOM_FICHIER_BACKUP
-            if not nom_f.lower().endswith(".txt"):
-                nom_f += ".txt"
-            chemin_final = os.path.join(dossier, nom_f)
-            fenetre.dismiss()
-            self._ecrire_sauvegarde_vers(chemin_final, contacts)
-
-        btn_annuler.bind(on_release=fenetre.dismiss)
-        btn_valider.bind(on_release=valider_sauvegarde)
-        barre_bas.add_widget(btn_annuler)
-        barre_bas.add_widget(btn_valider)
-
-        contenu.add_widget(titre)
-        contenu.add_widget(barre_dossiers)
-        contenu.add_widget(champ_nom)
-        contenu.add_widget(selecteur)
-        contenu.add_widget(barre_bas)
-        fenetre.add_widget(contenu)
-        self.afficher(fenetre)
-
-    def _ecrire_sauvegarde_vers(self, chemin_fichier, contacts):
-        texte = texte_pour_sauvegarde(contacts)
+        chemin_secours = os.path.join(self.user_data_dir, NOM_FICHIER_BACKUP)
         try:
-            dossier = os.path.dirname(chemin_fichier)
-            if dossier:
-                os.makedirs(dossier, exist_ok=True)
-            with open(chemin_fichier, "w", encoding="utf-8") as fichier:
-                fichier.write(texte)
+            with open(chemin_secours, "w", encoding="utf-8") as fichier:
+                fichier.write(texte_pour_sauvegarde(contacts))
             self.message(
                 "Sauvegarde réussie",
-                f"{len(contacts)} contact(s) enregistré(s) dans :\n"
-                f"{chemin_fichier}\n\n"
-                "Ce fichier reste sur votre stockage même après\n"
-                "désinstallation. Vous pourrez le sélectionner\n"
-                "avec « Restaurer »."
+                f"{len(contacts)} contact(s) enregistré(s) dans :\n{chemin_secours}"
             )
         except Exception:
             self.message(
                 "Sauvegarde impossible",
-                "Impossible d'écrire à cet emplacement.\n"
-                "Essayez le dossier Téléchargements (Download)."
+                "Impossible d'enregistrer le fichier de sauvegarde."
             )
 
     def choisir_emplacement_restauration(self):
-        self._demander_permissions_android()
-        dossiers = self._dossiers_sauvegarde()
-        chemin_depart = dossiers[0] if dossiers else os.getcwd()
-
-        for d in dossiers:
-            candidat = os.path.join(d, NOM_FICHIER_BACKUP)
-            if os.path.isfile(candidat):
-                chemin_depart = d
-                break
-
-        contenu = BoxLayout(orientation="vertical", padding=dp(14), spacing=dp(10))
-        with contenu.canvas.before:
-            Color(1, 1, 1, 1)
-            rect = RoundedRectangle(pos=contenu.pos, size=contenu.size, radius=[dp(18)])
-        contenu.bind(
-            pos=lambda inst, val: setattr(rect, "pos", val),
-            size=lambda inst, val: setattr(rect, "size", val),
-        )
-
-        titre = Label(
-            text="Choisir le fichier de sauvegarde",
-            bold=True,
-            font_size=sp(16),
-            color=(0.04, 0.15, 0.27, 1),
-            size_hint_y=None,
-            height=dp(28),
-        )
-        selecteur = FileChooserListView(
-            path=chemin_depart,
-            filters=["*.txt", "*"],
-            size_hint_y=1,
-        )
-
-        barre_dossiers = BoxLayout(size_hint_y=None, height=dp(36), spacing=dp(6))
-        for d in dossiers[:3]:
-            nom_court = os.path.basename(d) or "Stockage"
-            btn_d = PiluleAction(
-                text=nom_court,
-                bg=[0.88, 0.93, 0.98, 1],
-                fg=[0.04, 0.15, 0.27, 1],
-                bordure=[0.81, 0.88, 0.95, 1],
-            )
-            btn_d.bind(on_release=lambda inst, cible=d: setattr(selecteur, "path", cible))
-            barre_dossiers.add_widget(btn_d)
-
-        fenetre = ModalView(
-            size_hint=(0.94, 0.84),
-            background="",
-            background_color=(0, 0, 0, 0),
-        )
-
-        barre_bas = BoxLayout(size_hint_y=None, height=dp(44), spacing=dp(8))
-        btn_annuler = PiluleAction(
-            text="Annuler",
-            bg=[0.88, 0.93, 0.98, 1],
-            fg=[0.04, 0.15, 0.27, 1],
-            bordure=[0.81, 0.88, 0.95, 1],
-        )
-        btn_restaurer = PiluleAction(
-            text="Restaurer ce fichier",
-            bg=[0.06, 0.30, 0.61, 1],
-            fg=[1, 1, 1, 1],
-            bordure=[0.06, 0.30, 0.61, 1],
-        )
-
-        def valider_restauration(*args):
-            fichier_choisi = None
-            if selecteur.selection and os.path.isfile(selecteur.selection[0]):
-                fichier_choisi = selecteur.selection[0]
-            else:
-                defaut = os.path.join(selecteur.path, NOM_FICHIER_BACKUP)
-                if os.path.isfile(defaut):
-                    fichier_choisi = defaut
-            if not fichier_choisi:
-                self.message(
-                    "Fichier introuvable",
-                    "Sélectionnez un fichier .txt dans la liste\n"
-                    "ou vérifiez le dossier choisi."
-                )
-                return
-            fenetre.dismiss()
+        if platform == "android":
             try:
-                with open(fichier_choisi, "r", encoding="utf-8") as f:
-                    texte = f.read()
-                self._importer_texte(texte)
+                self._lier_resultat_activite_android()
+                from jnius import autoclass
+                Intent = autoclass("android.content.Intent")
+                PythonActivity = autoclass("org.kivy.android.PythonActivity")
+                intent = Intent(Intent.ACTION_OPEN_DOCUMENT)
+                intent.addCategory(Intent.CATEGORY_OPENABLE)
+                intent.setType("*/*")
+                PythonActivity.mActivity.startActivityForResult(intent, 102)
+                return
             except Exception:
-                self.message(
-                    "Lecture impossible",
-                    "Impossible de lire le fichier sélectionné."
-                )
+                pass
 
-        btn_annuler.bind(on_release=fenetre.dismiss)
-        btn_restaurer.bind(on_release=valider_restauration)
-        barre_bas.add_widget(btn_annuler)
-        barre_bas.add_widget(btn_restaurer)
-
-        contenu.add_widget(titre)
-        contenu.add_widget(barre_dossiers)
-        contenu.add_widget(selecteur)
-        contenu.add_widget(barre_bas)
-        fenetre.add_widget(contenu)
-        self.afficher(fenetre)
+        chemin_secours = os.path.join(self.user_data_dir, NOM_FICHIER_BACKUP)
+        if not os.path.isfile(chemin_secours):
+            self.message(
+                "Fichier introuvable",
+                "Aucun fichier de sauvegarde trouvé."
+            )
+            return
+        try:
+            with open(chemin_secours, "r", encoding="utf-8") as fichier:
+                self._importer_texte(fichier.read())
+        except Exception:
+            self.message(
+                "Lecture impossible",
+                "Impossible de lire le fichier de sauvegarde."
+            )
 
     def _importer_texte(self, texte):
         valides = contacts_depuis_sauvegarde(texte)
@@ -1302,6 +1203,5 @@ class RegistreApp(App):
 
 if __name__ == "__main__":
     RegistreApp().run()
-
 
 
