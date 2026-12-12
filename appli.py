@@ -149,7 +149,7 @@ KV = """
     size_hint_y: 1
     font_size: sp(9.5)
     bold: True
-    color: hex('#1E88E5') if root.selectionnee else hex('#2B76C4')
+    color: hex('#0D47A1') if root.selectionnee else hex('#64B5F6')
     background_normal: ''
     background_down: ''
     background_color: 0, 0, 0, 0
@@ -157,32 +157,21 @@ KV = """
 
 <BoutonAppel>:
     size_hint: None, None
-    size: dp(78), dp(34)
+    size: dp(76), dp(33)
     pos_hint: {'center_y': .5}
     canvas.before:
         Color:
-            rgba: self.couleur_fond[0], self.couleur_fond[1], self.couleur_fond[2], .22
+            rgba: self.couleur_fond[0], self.couleur_fond[1], self.couleur_fond[2], .14
         RoundedRectangle:
-            pos: self.x, self.y - dp(1.5)
+            pos: self.x, self.y - dp(1)
             size: self.width, self.height
-            radius: [dp(17)]
+            radius: [dp(16.5)]
         Color:
-            rgba: self.couleur_fond if self.state == 'normal' else [min(1.0, c * 1.12) for c in self.couleur_fond[:3]] + [1]
+            rgba: self.couleur_fond if self.state == 'normal' else [min(1.0, c * 1.10) for c in self.couleur_fond[:3]] + [1]
         RoundedRectangle:
             pos: self.pos
             size: self.size
-            radius: [dp(17)]
-        Color:
-            rgba: 1, 1, 1, .32
-        RoundedRectangle:
-            pos: self.x + dp(4), self.y + self.height * 0.56
-            size: max(0, self.width - dp(8)), max(0, self.height * 0.34)
-            radius: [dp(10)]
-        Color:
-            rgba: [min(1.0, c * 1.18) for c in self.couleur_fond[:3]] + [0.85]
-        Line:
-            rounded_rectangle: [self.x, self.y, self.width, self.height, dp(17)]
-            width: dp(1.0)
+            radius: [dp(16.5)]
     Label:
         pos: root.pos
         size: root.size
@@ -196,18 +185,18 @@ KV = """
 
 <ContactCard>:
     size_hint_y: None
-    height: dp(76)
-    padding: dp(14), dp(10)
+    height: dp(72)
+    padding: dp(14), dp(9)
     spacing: dp(12)
     canvas.before:
         Color:
-            rgba: 0.06, 0.20, 0.42, .06
+            rgba: 0.06, 0.20, 0.42, .04
         RoundedRectangle:
-            pos: self.x, self.y - dp(2)
+            pos: self.x, self.y - dp(1.5)
             size: self.width, self.height
             radius: [dp(16)]
         Color:
-            rgba: 0.85, 0.91, 0.97, 1
+            rgba: 0.89, 0.93, 0.98, 1
         Line:
             rounded_rectangle: [self.x, self.y, self.width, self.height, dp(16)]
             width: dp(1)
@@ -386,8 +375,8 @@ KV = """
                     id: index_alpha
                     orientation: 'vertical'
                     size_hint_x: None
-                    width: dp(22)
-                    padding: 0, dp(4), dp(4), dp(82)
+                    width: dp(24)
+                    padding: dp(2), dp(4), dp(5), dp(82)
 
         Label:
             id: bulle_lettre
@@ -501,9 +490,9 @@ KV = """
         spacing: dp(8)
         PiluleAction:
             text: 'Supprimer'
-            bg: hex('#546E7A')
+            bg: hex('#D9383A')
             fg: 1, 1, 1, 1
-            bordure: hex('#546E7A')
+            bordure: hex('#D9383A')
             opacity: 1 if root.cid else 0
             disabled: not root.cid
             on_release: root.supprimer()
@@ -1238,6 +1227,7 @@ class RegistreApp(App):
 
 if __name__ == "__main__":
     RegistreApp().run()
+
 
 
 
