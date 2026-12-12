@@ -149,7 +149,7 @@ KV = """
     size_hint_y: 1
     font_size: sp(9.5)
     bold: True
-    color: hex('#7BAEDB') if root.selectionnee else hex('#2B76C4')
+    color: hex('#1E88E5') if root.selectionnee else hex('#2B76C4')
     background_normal: ''
     background_down: ''
     background_color: 0, 0, 0, 0
@@ -161,28 +161,28 @@ KV = """
     pos_hint: {'center_y': .5}
     canvas.before:
         Color:
-            rgba: 0.14, 0.56, 0.96, .18
+            rgba: self.couleur_fond[0], self.couleur_fond[1], self.couleur_fond[2], .22
         RoundedRectangle:
             pos: self.x, self.y - dp(1.5)
             size: self.width, self.height
             radius: [dp(17)]
         Color:
-            rgba: hex('#64B5F6') if self.state == 'normal' else hex('#42A5F5')
+            rgba: self.couleur_fond if self.state == 'normal' else [min(1.0, c * 1.12) for c in self.couleur_fond[:3]] + [1]
         RoundedRectangle:
             pos: self.pos
             size: self.size
             radius: [dp(17)]
         Color:
-            rgba: 1, 1, 1, .42
+            rgba: 1, 1, 1, .32
         RoundedRectangle:
             pos: self.x + dp(4), self.y + self.height * 0.56
             size: max(0, self.width - dp(8)), max(0, self.height * 0.34)
             radius: [dp(10)]
         Color:
-            rgba: hex('#B3E0FF')
+            rgba: [min(1.0, c * 1.18) for c in self.couleur_fond[:3]] + [0.85]
         Line:
             rounded_rectangle: [self.x, self.y, self.width, self.height, dp(17)]
-            width: dp(1.1)
+            width: dp(1.0)
     Label:
         pos: root.pos
         size: root.size
@@ -259,6 +259,7 @@ KV = """
         actif: root.favori
         on_release: app.basculer_favori(root.cid)
     BoutonAppel:
+        couleur_fond: root.couleur
         on_release: app.appeler(root.numero)
 
 <Racine>:
@@ -388,6 +389,31 @@ KV = """
                     width: dp(22)
                     padding: 0, dp(4), dp(4), dp(82)
 
+        Label:
+            id: bulle_lettre
+            text: app.lettre_bulle
+            opacity: 1 if app.lettre_bulle else 0
+            size_hint: None, None
+            size: dp(58), dp(58)
+            pos_hint: {'right': .88, 'center_y': .52}
+            bold: True
+            font_size: sp(26)
+            color: 1, 1, 1, 1
+            halign: 'center'
+            valign: 'middle'
+            text_size: self.size
+            canvas.before:
+                Color:
+                    rgba: 0.06, 0.28, 0.60, .20
+                Ellipse:
+                    pos: self.x, self.y - dp(2)
+                    size: self.width, self.height
+                Color:
+                    rgba: hex('#1E88E5')
+                Ellipse:
+                    pos: self.pos
+                    size: self.size
+
         Button:
             text: '+'
             font_size: sp(32)
@@ -495,12 +521,11 @@ KV = """
             on_release: root.enregistrer(champ_nom.text, champ_num.text)
 """
 
+# Palette inspiree directement de la capture d'ecran : violet clair, bleu vif, gris ardoise
 COULEURS = [
-    (0.35, 0.67, 0.93, 1),
-    (0.28, 0.61, 0.91, 1),
-    (0.32, 0.64, 0.92, 1),
-    (0.22, 0.55, 0.87, 1),
-    (0.38, 0.70, 0.95, 1),
+    (0.678, 0.565, 0.961, 1),  # Violet clair (#AD90F5)
+    (0.247, 0.569, 0.965, 1),  # Bleu vif (#3F91F6)
+    (0.518, 0.592, 0.678, 1),  # Gris (#8497AD)
 ]
 
 ENTETE_BACKUP = "REGISTRE_TELEPHONIQUE"
@@ -605,32 +630,25 @@ def _dessiner_etoile_soignee(canvas, cx, cy, r_ext, active=True):
 
 
 class VagueEntete(Widget):
-    """Vague bleue multi-couches bien ondulee avec eclat superieur et liserets fins."""
+    """Courbe de vague fluide, reguliere et harmonieuse en haut de l'ecran."""
     def __init__(self, **kwargs):
         super().__init__(**kwargs)
         self.bind(pos=self.dessiner, size=self.dessiner)
         Clock.schedule_once(self.dessiner, 0)
 
-    def _courbe_vague(self, t, phase=0.0, amplitude=0.13, base_y=0.46, pente=-0.06):
-        onde_principale = amplitude * math.sin(t * math.pi * 2.25 + phase)
-        onde_secondaire = (amplitude * 0.34) * math.cos(t * math.pi * 4.5 - phase * 0.7)
-        val = base_y + onde_principale + onde_secondaire + pente * t
-        return max(0.14, min(0.86, val))
+    def _courbe_vague(self, t, decalage_y=0.0):
+        # Une vague propre et continue (un creux doux et une remontee elegante)
+        val = 0.44 + 0.14 * math.sin(t * math.pi * 1.35 - 0.35) + decalage_y
+        return max(0.18, min(0.82, val))
 
-    def _construire_couche(self, w, h, x0, y0, steps, phase, amplitude, base_y, pente):
+    def _construire_couche(self, w, h, x0, y0, steps, decalage_y):
         verts = []
         indices = []
         ligne = []
         for i in range(steps + 1):
             t = i / steps
             x = x0 + t * w
-            y_vague = y0 + h * self._courbe_vague(
-                t,
-                phase=phase,
-                amplitude=amplitude,
-                base_y=base_y,
-                pente=pente,
-            )
+            y_vague = y0 + h * self._courbe_vague(t, decalage_y=decalage_y)
             y_top = y0 + h
             verts.extend([x, y_vague, 0, 0, x, y_top, 0, 0])
             indices.extend([2 * i, 2 * i + 1])
@@ -643,36 +661,25 @@ class VagueEntete(Widget):
             return
         w, h = self.width, self.height
         x0, y0 = self.x, self.y
-        steps = 120
+        steps = 100
 
-        v_fond, i_fond, l_fond = self._construire_couche(
-            w, h, x0, y0, steps,
-            phase=-0.45, amplitude=0.14, base_y=0.53, pente=-0.04,
-        )
-        v_milieu, i_milieu, l_milieu = self._construire_couche(
-            w, h, x0, y0, steps,
-            phase=0.35, amplitude=0.13, base_y=0.46, pente=-0.07,
+        v_arriere, i_arriere, l_arriere = self._construire_couche(
+            w, h, x0, y0, steps, decalage_y=0.08
         )
         v_avant, i_avant, l_avant = self._construire_couche(
-            w, h, x0, y0, steps,
-            phase=1.15, amplitude=0.12, base_y=0.40, pente=-0.05,
+            w, h, x0, y0, steps, decalage_y=0.0
         )
 
         with self.canvas:
-            Color(0.74, 0.87, 0.99, 1)
-            Mesh(vertices=v_fond, indices=i_fond, mode="triangle_strip")
+            Color(0.76, 0.87, 0.99, 1)
+            Mesh(vertices=v_arriere, indices=i_arriere, mode="triangle_strip")
             Color(0.56, 0.78, 0.97, 1)
-            Line(points=l_fond, width=dp(1.25), cap="round", joint="round")
+            Line(points=l_arriere, width=dp(1.25), cap="round", joint="round")
 
-            Color(0.16, 0.49, 0.88, 1)
-            Mesh(vertices=v_milieu, indices=i_milieu, mode="triangle_strip")
-            Color(0.45, 0.73, 0.98, 1)
-            Line(points=l_milieu, width=dp(1.35), cap="round", joint="round")
-
-            Color(0.06, 0.33, 0.72, 1)
+            Color(0.08, 0.36, 0.76, 1)
             Mesh(vertices=v_avant, indices=i_avant, mode="triangle_strip")
-            Color(0.38, 0.72, 1.0, 1)
-            Line(points=l_avant, width=dp(1.85), cap="round", joint="round")
+            Color(0.32, 0.66, 0.98, 1)
+            Line(points=l_avant, width=dp(1.65), cap="round", joint="round")
 
 
 class IconeLoupe(Widget):
@@ -758,17 +765,17 @@ class Etoile(ButtonBehavior, Widget):
         _dessiner_etoile_soignee(self.canvas, cx, cy, r, active=bool(self.actif))
 
 
+class BoutonAppel(ButtonBehavior, FloatLayout):
+    couleur_fond = ListProperty([0.247, 0.569, 0.965, 1])
+
+
 class ContactCard(ButtonBehavior, BoxLayout):
     cid = NumericProperty(0)
     nom = StringProperty("")
     numero = StringProperty("")
     favori = NumericProperty(0)
     initiale = StringProperty("?")
-    couleur = ListProperty([0.35, 0.67, 0.93, 1])
-
-
-class BoutonAppel(ButtonBehavior, FloatLayout):
-    pass
+    couleur = ListProperty([0.247, 0.569, 0.965, 1])
 
 
 class Racine(FloatLayout):
@@ -808,6 +815,7 @@ class RegistreApp(App):
     title = "Registre Téléphonique"
     total = NumericProperty(0)
     favoris_seuls = BooleanProperty(False)
+    lettre_bulle = StringProperty("")
 
     def build(self):
         try:
@@ -828,6 +836,7 @@ class RegistreApp(App):
         self.sections = {}
         self.index_boutons = {}
         self.lettre_active = None
+        self._timer_bulle = None
         self._activity_result_bound = False
         self._contacts_en_attente_sauvegarde = None
         self.racine = Racine()
@@ -845,10 +854,20 @@ class RegistreApp(App):
             barre.add_widget(btn)
             self.index_boutons[lettre] = btn
 
+    def _masquer_bulle_lettre(self, dt):
+        self.lettre_bulle = ""
+        self.lettre_active = None
+        for btn in self.index_boutons.values():
+            btn.selectionnee = False
+
     def aller_a_lettre(self, lettre):
         self.lettre_active = lettre
+        self.lettre_bulle = lettre
         for l, btn in self.index_boutons.items():
             btn.selectionnee = (l == lettre)
+        if self._timer_bulle is not None:
+            self._timer_bulle.cancel()
+        self._timer_bulle = Clock.schedule_once(self._masquer_bulle_lettre, 0.75)
         cible = self.sections.get(lettre)
         if cible is not None:
             self.racine.ids.scroll_contacts.scroll_to(
@@ -1219,6 +1238,7 @@ class RegistreApp(App):
 
 if __name__ == "__main__":
     RegistreApp().run()
+
 
 
 
