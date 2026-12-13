@@ -26,7 +26,7 @@ jobs:
       - name: Installer les dépendances
         run: |
           sudo apt-get update
-          sudo apt-get install -y git zip unzip autoconf libtool pkg-config zlib1g-dev libncurses5-dev libncursesw5-dev libtinfo5 cmake libffi-dev libssl-dev openjdk-17-jdk python3-pip python3-setuptools
+          sudo apt-get install -y git zip unzip autoconf libtool pkg-config zlib1g-dev libncurses5-dev libncursesw5-dev libtinfo5 cmake libffi-dev libssl-dev openjdk-17-jdk python3-pip python3-setuptools wget
           python -m pip install --upgrade "pip<25.0" "setuptools<80" wheel buildozer cython==0.29.36
 
       - name: Compiler l'APK
@@ -35,7 +35,17 @@ jobs:
           SDK_DIR="/home/runner/.buildozer/android/platform/android-sdk"
           mkdir -p "$SDK_DIR"
           SDKMANAGER=$(find "$SDK_DIR" -name "sdkmanager" -type f -executable 2>/dev/null | head -n 1)
-          if [ -n "$SDKMANAGER" ]; then
+          if [ -z "$SDKMANAGER" ]; then
+            wget -q https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip -O /tmp/cmdtools.zip || true
+            if [ -s /tmp/cmdtools.zip ]; then
+              mkdir -p "$SDK_DIR/cmdline-tools/latest"
+              unzip -q -o /tmp/cmdtools.zip -d "$SDK_DIR/cmdline-tools/tmp"
+              mv "$SDK_DIR/cmdline-tools/tmp/cmdline-tools/"* "$SDK_DIR/cmdline-tools/latest/" 2>/dev/null || true
+              rm -rf "$SDK_DIR/cmdline-tools/tmp" /tmp/cmdtools.zip
+              SDKMANAGER="$SDK_DIR/cmdline-tools/latest/bin/sdkmanager"
+            fi
+          fi
+          if [ -n "$SDKMANAGER" ] && [ -x "$SDKMANAGER" ]; then
             yes | "$SDKMANAGER" --sdk_root="$SDK_DIR" --licenses >/dev/null 2>&1 || true
             yes | "$SDKMANAGER" --sdk_root="$SDK_DIR" "platforms;android-33" "build-tools;33.0.2" || true
           fi
@@ -48,6 +58,7 @@ jobs:
         with:
           name: lcmg-repertoire-apk
           path: bin/*.apk
+
 
 
 
