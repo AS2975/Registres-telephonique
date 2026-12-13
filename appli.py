@@ -82,7 +82,7 @@ KV = """
 
 <BoutonFavoriBarre>:
     size_hint_x: None
-    width: dp(98)
+    width: dp(96) if app.est_paysage else dp(92)
     canvas.before:
         Color:
             rgba: 0.06, 0.20, 0.42, .05
@@ -104,7 +104,7 @@ KV = """
     BoxLayout:
         pos: root.pos
         size: root.size
-        padding: dp(9), 0, dp(9), 0
+        padding: dp(8), 0, dp(8), 0
         spacing: dp(4)
         Label:
             text: 'Tous' if root.actif else 'Favoris'
@@ -116,14 +116,14 @@ KV = """
             text_size: self.size
         EtoileDoreeBarre:
             size_hint: None, None
-            size: dp(16), dp(16)
+            size: dp(15), dp(15)
             pos_hint: {'center_y': .5}
 
 <ChampTexte>:
     multiline: False
     size_hint_y: None
-    height: max(dp(44), self.line_height + dp(20))
-    padding: dp(6), dp(11)
+    height: max(dp(42), self.line_height + dp(18))
+    padding: dp(6), dp(10)
     background_normal: ''
     background_active: ''
     background_color: self.fond
@@ -134,8 +134,8 @@ KV = """
 
 <SectionLettre>:
     size_hint_y: None
-    height: dp(30)
-    padding: dp(4), dp(6), dp(4), dp(2)
+    height: dp(28) if app.est_paysage else dp(30)
+    padding: dp(4), dp(4), dp(4), dp(2)
     Label:
         text: root.text
         bold: True
@@ -147,7 +147,7 @@ KV = """
 
 <IndexLettre>:
     size_hint_y: 1
-    font_size: sp(9.5)
+    font_size: sp(8.5) if app.est_paysage else sp(9.5)
     bold: True
     color: hex('#0D47A1') if root.selectionnee else hex('#64B5F6')
     background_normal: ''
@@ -157,7 +157,7 @@ KV = """
 
 <BoutonAppel>:
     size_hint: None, None
-    size: dp(76), dp(33)
+    size: dp(78), dp(34)
     pos_hint: {'center_y': .5}
     canvas.before:
         Color:
@@ -165,13 +165,13 @@ KV = """
         RoundedRectangle:
             pos: self.x, self.y - dp(1)
             size: self.width, self.height
-            radius: [dp(16.5)]
+            radius: [dp(17)]
         Color:
             rgba: self.couleur_fond if self.state == 'normal' else [min(1.0, c * 1.10) for c in self.couleur_fond[:3]] + [1]
         RoundedRectangle:
             pos: self.pos
             size: self.size
-            radius: [dp(16.5)]
+            radius: [dp(17)]
     Label:
         pos: root.pos
         size: root.size
@@ -185,8 +185,8 @@ KV = """
 
 <ContactCard>:
     size_hint_y: None
-    height: dp(72)
-    padding: dp(14), dp(9)
+    height: dp(70) if app.est_paysage else dp(72)
+    padding: dp(14), dp(8)
     spacing: dp(12)
     canvas.before:
         Color:
@@ -209,10 +209,10 @@ KV = """
     Label:
         text: root.initiale
         size_hint: None, None
-        size: dp(46), dp(46)
+        size: dp(44), dp(44)
         pos_hint: {'center_y': .5}
         bold: True
-        font_size: sp(19)
+        font_size: sp(18.5)
         color: 1, 1, 1, 1
         canvas.before:
             Color:
@@ -227,7 +227,7 @@ KV = """
         Label:
             text: root.nom
             bold: True
-            font_size: sp(16)
+            font_size: sp(15.5)
             color: hex('#0B2545')
             halign: 'left'
             valign: 'bottom'
@@ -255,39 +255,43 @@ KV = """
     FloatLayout:
         VagueEntete:
             size_hint_y: None
-            height: dp(112)
+            height: dp(54) if app.est_paysage else dp(104)
             pos_hint: {'top': 1, 'x': 0}
 
         BoxLayout:
+            id: conteneur_principal
             orientation: 'vertical'
-            padding: 0, dp(112), 0, 0
-            spacing: dp(10)
+            size_hint: None, 1
+            width: min(root.width, dp(760)) if app.est_paysage else root.width
+            pos_hint: {'center_x': .5, 'y': 0}
+            padding: 0, (dp(50) if app.est_paysage else dp(102)), 0, 0
+            spacing: dp(6) if app.est_paysage else dp(10)
 
             BoxLayout:
                 orientation: 'horizontal'
                 size_hint_y: None
-                height: dp(44)
+                height: dp(38) if app.est_paysage else dp(44)
                 padding: dp(18), 0
                 spacing: dp(12)
                 Label:
                     text: 'Contacts'
                     bold: True
-                    font_size: sp(29)
+                    font_size: sp(24) if app.est_paysage else sp(29)
                     color: hex('#0B2545')
                     size_hint_x: None
                     width: self.texture_size[0]
                     valign: 'middle'
                 BoxLayout:
                     size_hint: None, None
-                    size: badge_lbl.texture_size[0] + dp(22), dp(26)
-                    pos_hint: {'center_y': .48}
+                    size: badge_lbl.texture_size[0] + dp(22), dp(25)
+                    pos_hint: {'center_y': .5}
                     canvas.before:
                         Color:
                             rgba: hex('#E2EFFB')
                         RoundedRectangle:
                             pos: self.pos
                             size: self.size
-                            radius: [dp(13)]
+                            radius: [dp(12.5)]
                     Label:
                         id: badge_lbl
                         text: ('0 contact' if app.total == 0 else str(int(app.total)) + (' contact' if app.total == 1 else ' contacts'))
@@ -300,7 +304,7 @@ KV = """
 
             BoxLayout:
                 size_hint_y: None
-                height: dp(48)
+                height: dp(42) if app.est_paysage else dp(48)
                 padding: dp(18), 0
                 BoxLayout:
                     orientation: 'horizontal'
@@ -337,7 +341,7 @@ KV = """
 
             BoxLayout:
                 size_hint_y: None
-                height: dp(40)
+                height: dp(38) if app.est_paysage else dp(40)
                 padding: dp(18), 0
                 spacing: dp(8)
                 PiluleAction:
@@ -361,32 +365,32 @@ KV = """
                 ScrollView:
                     id: scroll_contacts
                     do_scroll_x: False
-                    bar_width: dp(2)
+                    bar_width: dp(3)
                     bar_color: hex('#90CAF9')
                     BoxLayout:
                         id: liste
                         orientation: 'vertical'
                         size_hint_y: None
                         height: self.minimum_height
-                        spacing: dp(10)
-                        padding: dp(18), dp(2), dp(6), dp(100)
+                        spacing: dp(8) if app.est_paysage else dp(10)
+                        padding: dp(18), dp(2), dp(8), (dp(76) if app.est_paysage else dp(100))
 
                 BoxLayout:
                     id: index_alpha
                     orientation: 'vertical'
                     size_hint_x: None
-                    width: dp(24)
-                    padding: dp(2), dp(4), dp(5), dp(82)
+                    width: dp(26) if app.est_paysage else dp(24)
+                    padding: dp(2), dp(2), dp(6), (dp(16) if app.est_paysage else dp(82))
 
         Label:
             id: bulle_lettre
             text: app.lettre_bulle
             opacity: 1 if app.lettre_bulle else 0
             size_hint: None, None
-            size: dp(58), dp(58)
-            pos_hint: {'right': .88, 'center_y': .52}
+            size: dp(54) if app.est_paysage else dp(58), dp(54) if app.est_paysage else dp(58)
+            pos_hint: {'right': .90 if app.est_paysage else .88, 'center_y': .52}
             bold: True
-            font_size: sp(26)
+            font_size: sp(24) if app.est_paysage else sp(26)
             color: 1, 1, 1, 1
             halign: 'center'
             valign: 'middle'
@@ -405,11 +409,11 @@ KV = """
 
         Button:
             text: '+'
-            font_size: sp(32)
+            font_size: sp(30) if app.est_paysage else sp(32)
             bold: True
             size_hint: None, None
-            size: dp(58), dp(58)
-            pos_hint: {'right': .92, 'y': .035}
+            size: dp(54) if app.est_paysage else dp(58), dp(54) if app.est_paysage else dp(58)
+            pos_hint: {'right': .94 if app.est_paysage else .92, 'y': .035}
             background_normal: ''
             background_down: ''
             background_color: 0, 0, 0, 0
@@ -429,8 +433,8 @@ KV = """
 
 <Formulaire>:
     orientation: 'vertical'
-    padding: dp(20)
-    spacing: dp(8)
+    padding: dp(18)
+    spacing: dp(7)
     canvas.before:
         Color:
             rgba: 1, 1, 1, 1
@@ -441,17 +445,17 @@ KV = """
     Label:
         text: root.titre
         bold: True
-        font_size: sp(19)
+        font_size: sp(18.5)
         color: hex('#0B2545')
         size_hint_y: None
-        height: dp(34)
+        height: dp(32)
         halign: 'left'
         valign: 'middle'
         text_size: self.size
     Label:
         text: 'Nom complet'
         size_hint_y: None
-        height: dp(20)
+        height: dp(19)
         font_size: sp(13)
         halign: 'left'
         valign: 'middle'
@@ -465,7 +469,7 @@ KV = """
     Label:
         text: 'Numéro de téléphone'
         size_hint_y: None
-        height: dp(20)
+        height: dp(19)
         font_size: sp(13)
         halign: 'left'
         valign: 'middle'
@@ -483,10 +487,10 @@ KV = """
         font_size: sp(13)
         color: hex('#0F4C9C')
         size_hint_y: None
-        height: dp(22)
+        height: dp(20)
     BoxLayout:
         size_hint_y: None
-        height: dp(46)
+        height: dp(44)
         spacing: dp(8)
         PiluleAction:
             text: 'Supprimer'
@@ -510,7 +514,6 @@ KV = """
             on_release: root.enregistrer(champ_nom.text, champ_num.text)
 """
 
-# Palette inspiree directement de la capture d'ecran : violet clair, bleu vif, gris ardoise
 COULEURS = [
     (0.678, 0.565, 0.961, 1),  # Violet clair (#AD90F5)
     (0.247, 0.569, 0.965, 1),  # Bleu vif (#3F91F6)
@@ -548,8 +551,8 @@ def contacts_depuis_sauvegarde(texte):
 
 
 def _points_etoile(cx, cy, r_ext):
-    """Calcule 10 sommets parfaitement symetriques d'une etoile a 5 branches."""
-    r_int = r_ext * 0.382
+    """Calcule 10 sommets nets et parfaitement symetriques d'une etoile a 5 branches."""
+    r_int = r_ext * 0.385
     pts = []
     for i in range(10):
         angle = math.pi / 2.0 + i * (math.pi / 5.0)
@@ -562,7 +565,7 @@ def _points_etoile(cx, cy, r_ext):
 
 
 def _dessiner_etoile_soignee(canvas, cx, cy, r_ext, active=True):
-    """Dessine une etoile symetrique avec relief, eclat brillant et fin contour."""
+    """Dessine une etoile nette, propre et bien proportionnee (doree si active, claire si inactive)."""
     pts = _points_etoile(cx, cy, r_ext)
     sommets_fan = [cx, cy, 0, 0]
     contour = []
@@ -570,45 +573,30 @@ def _dessiner_etoile_soignee(canvas, cx, cy, r_ext, active=True):
         sommets_fan.extend([x, y, 0, 0])
         contour.extend([x, y])
 
-    sommet_haut = pts[0]
-    eclat_r = max(dp(1.2), r_ext * 0.16)
-    eclat_x = sommet_haut[0] - r_ext * 0.08
-    eclat_y = sommet_haut[1] - r_ext * 0.28
-
     with canvas:
         if active:
-            Color(1.0, 0.68, 0.02, 0.24)
-            Ellipse(
-                pos=(cx - r_ext * 1.18, cy - r_ext * 1.18),
-                size=(r_ext * 2.36, r_ext * 2.36),
-            )
-            Color(1.0, 0.78, 0.08, 1)
+            Color(1.0, 0.76, 0.06, 1)
             Mesh(
                 vertices=sommets_fan,
                 indices=list(range(len(sommets_fan) // 4)),
                 mode="triangle_fan",
             )
-            Color(1.0, 0.94, 0.62, 0.85)
-            Ellipse(
-                pos=(eclat_x - eclat_r, eclat_y - eclat_r),
-                size=(eclat_r * 2.0, eclat_r * 2.0),
-            )
-            Color(0.84, 0.48, 0.01, 1)
+            Color(0.86, 0.54, 0.02, 1)
             Line(
                 points=contour,
-                width=dp(1.15),
+                width=dp(1.25),
                 close=True,
                 cap="round",
                 joint="round",
             )
         else:
-            Color(0.90, 0.95, 1.0, 0.75)
+            Color(0.96, 0.98, 1.0, 0.95)
             Mesh(
                 vertices=sommets_fan,
                 indices=list(range(len(sommets_fan) // 4)),
                 mode="triangle_fan",
             )
-            Color(0.22, 0.45, 0.72, 1)
+            Color(0.45, 0.63, 0.82, 1)
             Line(
                 points=contour,
                 width=dp(1.25),
@@ -619,25 +607,26 @@ def _dessiner_etoile_soignee(canvas, cx, cy, r_ext, active=True):
 
 
 class VagueEntete(Widget):
-    """Courbe de vague fluide, reguliere et harmonieuse en haut de l'ecran."""
+    """Courbe organique multicouche fluide, nette et harmonieuse en haut de l'ecran."""
     def __init__(self, **kwargs):
         super().__init__(**kwargs)
         self.bind(pos=self.dessiner, size=self.dessiner)
         Clock.schedule_once(self.dessiner, 0)
 
-    def _courbe_vague(self, t, decalage_y=0.0):
-        # Une vague propre et continue (un creux doux et une remontee elegante)
-        val = 0.44 + 0.14 * math.sin(t * math.pi * 1.35 - 0.35) + decalage_y
-        return max(0.18, min(0.82, val))
+    def _y_couche(self, t, couche_idx):
+        base = 0.50 - 0.17 * math.cos(t * math.pi * 1.05 - 0.25) + 0.15 * (t ** 1.65)
+        decalages = [0.00, 0.08, 0.15, 0.21]
+        val = base + decalages[couche_idx]
+        return max(0.14, min(0.88, val))
 
-    def _construire_couche(self, w, h, x0, y0, steps, decalage_y):
+    def _construire_couche(self, w, h, x0, y0, steps, couche_idx):
         verts = []
         indices = []
         ligne = []
         for i in range(steps + 1):
             t = i / steps
             x = x0 + t * w
-            y_vague = y0 + h * self._courbe_vague(t, decalage_y=decalage_y)
+            y_vague = y0 + h * self._y_couche(t, couche_idx)
             y_top = y0 + h
             verts.extend([x, y_vague, 0, 0, x, y_top, 0, 0])
             indices.extend([2 * i, 2 * i + 1])
@@ -650,25 +639,33 @@ class VagueEntete(Widget):
             return
         w, h = self.width, self.height
         x0, y0 = self.x, self.y
-        steps = 100
+        steps = 220
 
-        v_arriere, i_arriere, l_arriere = self._construire_couche(
-            w, h, x0, y0, steps, decalage_y=0.08
-        )
-        v_avant, i_avant, l_avant = self._construire_couche(
-            w, h, x0, y0, steps, decalage_y=0.0
-        )
+        couches = [
+            self._construire_couche(w, h, x0, y0, steps, idx)
+            for idx in range(4)
+        ]
 
         with self.canvas:
-            Color(0.76, 0.87, 0.99, 1)
-            Mesh(vertices=v_arriere, indices=i_arriere, mode="triangle_strip")
-            Color(0.56, 0.78, 0.97, 1)
-            Line(points=l_arriere, width=dp(1.25), cap="round", joint="round")
+            Color(0.82, 0.90, 0.99, 1)
+            Mesh(vertices=couches[3][0], indices=couches[3][1], mode="triangle_strip")
+            Color(0.66, 0.83, 0.99, 1)
+            Line(points=couches[3][2], width=dp(1.1), cap="round", joint="round")
 
-            Color(0.08, 0.36, 0.76, 1)
-            Mesh(vertices=v_avant, indices=i_avant, mode="triangle_strip")
-            Color(0.32, 0.66, 0.98, 1)
-            Line(points=l_avant, width=dp(1.65), cap="round", joint="round")
+            Color(0.54, 0.77, 0.98, 1)
+            Mesh(vertices=couches[2][0], indices=couches[2][1], mode="triangle_strip")
+            Color(0.76, 0.89, 1.00, 0.95)
+            Line(points=couches[2][2], width=dp(1.2), cap="round", joint="round")
+
+            Color(0.22, 0.56, 0.92, 1)
+            Mesh(vertices=couches[1][0], indices=couches[1][1], mode="triangle_strip")
+            Color(0.62, 0.82, 0.99, 0.95)
+            Line(points=couches[1][2], width=dp(1.35), cap="round", joint="round")
+
+            Color(0.06, 0.33, 0.72, 1)
+            Mesh(vertices=couches[0][0], indices=couches[0][1], mode="triangle_strip")
+            Color(0.45, 0.74, 0.99, 1)
+            Line(points=couches[0][2], width=dp(1.6), cap="round", joint="round")
 
 
 class IconeLoupe(Widget):
@@ -689,7 +686,7 @@ class IconeLoupe(Widget):
 
 
 class EtoileDoreeBarre(Widget):
-    """Etoile doree brillante et symetrique dans le bouton Favoris."""
+    """Etoile doree nette et symetrique dans le bouton Favoris."""
     def __init__(self, **kwargs):
         super().__init__(**kwargs)
         self.bind(pos=self.dessiner, size=self.dessiner)
@@ -737,7 +734,7 @@ class IndexLettre(Button):
 
 
 class Etoile(ButtonBehavior, Widget):
-    """Etoile de favori symetrique et brillante sur chaque carte contact."""
+    """Etoile de favori nette et symetrique sur chaque carte contact."""
     actif = NumericProperty(0)
 
     def __init__(self, **kwargs):
@@ -750,7 +747,7 @@ class Etoile(ButtonBehavior, Widget):
         if self.width <= 0 or self.height <= 0:
             return
         cx, cy = self.center
-        r = min(self.width, self.height) * 0.42
+        r = min(self.width, self.height) * 0.36
         _dessiner_etoile_soignee(self.canvas, cx, cy, r, active=bool(self.actif))
 
 
@@ -806,6 +803,7 @@ class RegistreApp(App):
     total = NumericProperty(0)
     favoris_seuls = BooleanProperty(False)
     lettre_bulle = StringProperty("")
+    est_paysage = BooleanProperty(False)
 
     def build(self):
         try:
@@ -831,8 +829,14 @@ class RegistreApp(App):
         self._contacts_en_attente_sauvegarde = None
         self.racine = Racine()
         self._construire_index_alphabetique()
+        Window.bind(size=self._mettre_a_jour_orientation)
+        self._mettre_a_jour_orientation()
         Clock.schedule_once(lambda dt: self.rafraichir(), 0)
         return self.racine
+
+    def _mettre_a_jour_orientation(self, *args):
+        w, h = Window.size
+        self.est_paysage = (w > h and h < dp(540)) or (w >= dp(900) and w > h)
 
     def _construire_index_alphabetique(self):
         barre = self.racine.ids.index_alpha
@@ -934,9 +938,11 @@ class RegistreApp(App):
         contenu.add_widget(titre_lbl)
         contenu.add_widget(etiquette)
         contenu.add_widget(bouton)
+        largeur_msg = min(0.88, dp(420) / max(1, Window.width))
+        hauteur_msg = min(Window.height - dp(24), dp(240) if self.est_paysage else dp(265))
         fenetre = ModalView(
-            size_hint=(0.88, None),
-            height=dp(265),
+            size_hint=(largeur_msg, None),
+            height=hauteur_msg,
             background="",
             background_color=(0, 0, 0, 0),
         )
@@ -1009,7 +1015,9 @@ class RegistreApp(App):
             if ligne:
                 form.cid, form.nom, form.numero = cid, ligne[0], ligne[1]
                 form.titre = "Modifier le contact"
-        fenetre = ModalView(size_hint=(0.92, None), height=dp(395),
+        largeur_modale = min(0.92, dp(480) / max(1, Window.width))
+        hauteur_modale = min(Window.height - dp(24), dp(375) if self.est_paysage else dp(395))
+        fenetre = ModalView(size_hint=(largeur_modale, None), height=hauteur_modale,
                             background="", background_color=(0, 0, 0, 0),
                             auto_dismiss=False)
         fenetre.add_widget(form)
@@ -1228,6 +1236,7 @@ class RegistreApp(App):
 
 if __name__ == "__main__":
     RegistreApp().run()
+
 
 
 
