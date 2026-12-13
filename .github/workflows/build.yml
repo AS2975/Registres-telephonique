@@ -9,7 +9,7 @@ jobs:
   build:
     runs-on: ubuntu-22.04
     steps:
-      - name: Récupérer le code source
+      - name: Récupérer le code
         uses: actions/checkout@v4
 
       - name: Configurer Python
@@ -23,35 +23,28 @@ jobs:
           distribution: temurin
           java-version: "17"
 
-      - name: Dépendances système
+      - name: Dépendances et Buildozer
         run: |
           sudo apt-get update
-          sudo apt-get install -y \
-            git zip unzip autoconf libtool pkg-config zlib1g-dev \
-            libncurses5-dev libncursesw5-dev libtinfo5 cmake \
-            libffi-dev libssl-dev openjdk-17-jdk python3-pip python3-setuptools
-
-      - name: Installer Buildozer et dépendances Python compatibles
-        run: |
-          python -m pip install --upgrade "pip<25.0" "setuptools<80" wheel
-          pip install --upgrade buildozer cython==0.29.36
-
-      - name: Corriger pip dans les environnements virtuels Buildozer
-        run: |
-          find .buildozer -path "*/venv/bin/pip" -type f -exec {} install --upgrade "pip<25.0" "setuptools<80" wheel \; 2>/dev/null || true
+          sudo apt-get install -y git zip unzip autoconf libtool pkg-config zlib1g-dev libncurses5-dev libncursesw5-dev libtinfo5 cmake libffi-dev libssl-dev openjdk-17-jdk python3-pip python3-setuptools
+          python -m pip install --upgrade "pip<25.0" "setuptools<80" wheel buildozer cython==0.29.36
 
       - name: Compiler l'APK
         run: |
-          buildozer android debug
-
-      - name: Corriger pip si le venv est créé pendant le build et relancer si besoin
-        run: |
           find .buildozer -path "*/venv/bin/pip" -type f -exec {} install --upgrade "pip<25.0" "setuptools<80" wheel \; 2>/dev/null || true
-          ls bin/*.apk 2>/dev/null || buildozer android debug
+          buildozer android debug || (
+            SDK_DIR="/home/runner/.buildozer/android/platform/android-sdk"
+            if [ -x "$SDK_DIR/tools/bin/sdkmanager" ]; then
+              yes | "$SDK_DIR/tools/bin/sdkmanager" --sdk_root="$SDK_DIR" "platforms;android-33" "build-tools;33.0.2" || true
+            fi
+            find .buildozer -path "*/venv/bin/pip" -type f -exec {} install --upgrade "pip<25.0" "setuptools<80" wheel \; 2>/dev/null || true
+            buildozer android debug
+          )
 
       - name: Téléverser l'APK
         uses: actions/upload-artifact@v4
         with:
           name: lcmg-repertoire-apk
           path: bin/*.apk
+
 
