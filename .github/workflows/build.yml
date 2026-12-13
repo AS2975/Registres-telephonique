@@ -23,7 +23,7 @@ jobs:
           distribution: temurin
           java-version: "17"
 
-      - name: Dépendances et Buildozer
+      - name: Installer les dépendances
         run: |
           sudo apt-get update
           sudo apt-get install -y git zip unzip autoconf libtool pkg-config zlib1g-dev libncurses5-dev libncursesw5-dev libtinfo5 cmake libffi-dev libssl-dev openjdk-17-jdk python3-pip python3-setuptools
@@ -32,19 +32,13 @@ jobs:
       - name: Compiler l'APK
         run: |
           find .buildozer -path "*/venv/bin/pip" -type f -exec {} install --upgrade "pip<25.0" "setuptools<80" wheel \; 2>/dev/null || true
-          buildozer android debug || (
-            SDK_DIR="/home/runner/.buildozer/android/platform/android-sdk"
-            if [ -x "$SDK_DIR/tools/bin/sdkmanager" ]; then
-              yes | "$SDK_DIR/tools/bin/sdkmanager" --sdk_root="$SDK_DIR" "platforms;android-33" "build-tools;33.0.2" || true
-            fi
-            find .buildozer -path "*/venv/bin/pip" -type f -exec {} install --upgrade "pip<25.0" "setuptools<80" wheel \; 2>/dev/null || true
-            buildozer android debug
-          )
+          buildozer android debug
 
       - name: Téléverser l'APK
         uses: actions/upload-artifact@v4
         with:
           name: lcmg-repertoire-apk
           path: bin/*.apk
+
 
 
