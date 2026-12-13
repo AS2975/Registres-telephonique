@@ -801,7 +801,8 @@ class Formulaire(BoxLayout):
 
 
 class RegistreApp(App):
-    title = "Registre Téléphonique"
+    title = "LCMG Répertoire téléphonique"
+    icon = "1797167065745.jpg"
     total = NumericProperty(0)
     favoris_seuls = BooleanProperty(False)
     lettre_bulle = StringProperty("")
@@ -1227,6 +1228,7 @@ class RegistreApp(App):
 
 if __name__ == "__main__":
     RegistreApp().run()
+
 
 
 
