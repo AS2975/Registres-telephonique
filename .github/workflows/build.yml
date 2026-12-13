@@ -32,6 +32,15 @@ jobs:
       - name: Compiler l'APK
         run: |
           find .buildozer -path "*/venv/bin/pip" -type f -exec {} install --upgrade "pip<25.0" "setuptools<80" wheel \; 2>/dev/null || true
+          SDK_DIR="/home/runner/.buildozer/android/platform/android-sdk"
+          mkdir -p "$SDK_DIR"
+          SDKMANAGER=$(find "$SDK_DIR" -name "sdkmanager" -type f -executable 2>/dev/null | head -n 1)
+          if [ -n "$SDKMANAGER" ]; then
+            yes | "$SDKMANAGER" --sdk_root="$SDK_DIR" --licenses >/dev/null 2>&1 || true
+            yes | "$SDKMANAGER" --sdk_root="$SDK_DIR" "platforms;android-33" "build-tools;33.0.2" || true
+          fi
+          [ -d "$SDK_DIR/build-tools/33.0.2" ] && [ ! -e "$SDK_DIR/build-tools/38.0.0rc1" ] && ln -s "$SDK_DIR/build-tools/33.0.2" "$SDK_DIR/build-tools/38.0.0rc1" || true
+          export PATH="$SDK_DIR/build-tools/33.0.2:$PATH"
           buildozer android debug
 
       - name: Téléverser l'APK
@@ -39,6 +48,7 @@ jobs:
         with:
           name: lcmg-repertoire-apk
           path: bin/*.apk
+
 
 
 
