@@ -10,7 +10,7 @@ source.include_exts = py,png,jpg,kv,atlas
 version = 1.0
 requirements = python3,kivy==2.3.2,pyjnius,android
 
-orientation = portrait
+orientation = all
 fullscreen = 0
 
 icon.filename = %(source.dir)s/1797167065745.jpg
