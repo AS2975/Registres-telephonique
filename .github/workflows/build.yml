@@ -33,6 +33,7 @@ jobs:
         run: |
           find .buildozer -path "*/venv/bin/pip" -type f -exec {} install --upgrade "pip<25.0" "setuptools<80" wheel \; 2>/dev/null || true
           SDK_DIR="/home/runner/.buildozer/android/platform/android-sdk"
+          rm -rf "$SDK_DIR/build-tools/38.0.0rc1"
           mkdir -p "$SDK_DIR/tools/bin"
           SDKMANAGER=$(find "$SDK_DIR" -name "sdkmanager" -type f -executable ! -path "$SDK_DIR/tools/bin/sdkmanager" 2>/dev/null | head -n 1)
           if [ -z "$SDKMANAGER" ]; then
@@ -47,10 +48,9 @@ jobs:
           fi
           if [ -n "$SDKMANAGER" ] && [ -x "$SDKMANAGER" ]; then
             ln -sf "$SDKMANAGER" "$SDK_DIR/tools/bin/sdkmanager"
-            yes | "$SDKMANAGER" --sdk_root="$SDK_DIR" --licenses >/dev/null 2>&1 || true
-            yes | "$SDKMANAGER" --sdk_root="$SDK_DIR" "platforms;android-33" "build-tools;33.0.2" >/dev/null 2>&1 || true
+            (while true; do echo y; done) | "$SDKMANAGER" --sdk_root="$SDK_DIR" --licenses >/dev/null 2>&1 || true
+            (while true; do echo y; done) | "$SDKMANAGER" --sdk_root="$SDK_DIR" "platforms;android-33" "build-tools;33.0.2" >/dev/null 2>&1 || true
           fi
-          [ -d "$SDK_DIR/build-tools/33.0.2" ] && [ ! -e "$SDK_DIR/build-tools/38.0.0rc1" ] && ln -s "$SDK_DIR/build-tools/33.0.2" "$SDK_DIR/build-tools/38.0.0rc1" || true
           export PATH="$SDK_DIR/build-tools/33.0.2:$SDK_DIR/tools/bin:$PATH"
           buildozer android debug
 
@@ -59,4 +59,5 @@ jobs:
         with:
           name: lcmg-repertoire-apk
           path: bin/*.apk
+
 
