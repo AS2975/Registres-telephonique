@@ -1,30 +1,30 @@
 [app]
-title = Registre Telephonique
-package.name = registre
-package.domain = org.monregistre
+
+title = LCMG Répertoire téléphonique
+package.name = lcmgrepertoire
+package.domain = org.lcmg
+
 source.dir = .
 source.include_exts = py,png,jpg,kv,atlas
+
 version = 1.0
-requirements = python3==3.11.5,hostpython3==3.11.5,kivy==2.3.0,pyjnius,sqlite3
+requirements = python3,kivy==2.3.0,pyjnius,android
+
 orientation = portrait
 fullscreen = 0
 
-icon.filename = %(source.dir)s/icon.png
-icon.adaptive_foreground.filename = %(source.dir)s/icon_fg.png
-icon.adaptive_background.filename = %(source.dir)s/icon_bg.png
-presplash.filename = %(source.dir)s/presplash.png
-android.presplash_color = #283593
+icon.filename = %(source.dir)s/1797167065745.jpg
 
-android.api = 34
+android.permissions = INTERNET,CALL_PHONE,READ_EXTERNAL_STORAGE,WRITE_EXTERNAL_STORAGE
+android.api = 33
 android.minapi = 21
 android.ndk = 25b
-android.archs = arm64-v8a, x86_64
 android.accept_sdk_license = True
-android.permissions = WRITE_EXTERNAL_STORAGE,READ_EXTERNAL_STORAGE
-
-p4a.branch = v2024.01.21
+android.archs = arm64-v8a,armeabi-v7a
 
 [buildozer]
+
 log_level = 2
 warn_on_root = 1
+
 
