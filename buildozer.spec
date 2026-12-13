@@ -19,6 +19,7 @@ android.permissions = INTERNET,CALL_PHONE,READ_EXTERNAL_STORAGE,WRITE_EXTERNAL_S
 android.api = 33
 android.minapi = 21
 android.ndk = 25b
+android.build_tools_version = 33.0.2
 android.accept_sdk_license = True
 android.archs = arm64-v8a,armeabi-v7a
 
