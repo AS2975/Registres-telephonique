@@ -33,24 +33,19 @@ jobs:
         run: |
           find .buildozer -path "*/venv/bin/pip" -type f -exec {} install --upgrade "pip<25.0" "setuptools<80" wheel \; 2>/dev/null || true
           SDK_DIR="/home/runner/.buildozer/android/platform/android-sdk"
-          rm -rf "$SDK_DIR/build-tools/38.0.0rc1"
           mkdir -p "$SDK_DIR/tools/bin"
           SDKMANAGER=$(find "$SDK_DIR" -name "sdkmanager" -type f -executable ! -path "$SDK_DIR/tools/bin/sdkmanager" 2>/dev/null | head -n 1)
           if [ -z "$SDKMANAGER" ]; then
-            wget -q https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip -O /tmp/cmdtools.zip || true
-            if [ -s /tmp/cmdtools.zip ]; then
-              mkdir -p "$SDK_DIR/cmdline-tools/latest"
-              unzip -q -o /tmp/cmdtools.zip -d "$SDK_DIR/cmdline-tools/tmp"
-              mv "$SDK_DIR/cmdline-tools/tmp/cmdline-tools/"* "$SDK_DIR/cmdline-tools/latest/" 2>/dev/null || true
-              rm -rf "$SDK_DIR/cmdline-tools/tmp" /tmp/cmdtools.zip
-              SDKMANAGER="$SDK_DIR/cmdline-tools/latest/bin/sdkmanager"
-            fi
+            wget -q https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip -O /tmp/cmdtools.zip
+            mkdir -p "$SDK_DIR/cmdline-tools/latest" "$SDK_DIR/cmdline-tools/tmp"
+            unzip -q -o /tmp/cmdtools.zip -d "$SDK_DIR/cmdline-tools/tmp"
+            mv "$SDK_DIR/cmdline-tools/tmp/cmdline-tools/"* "$SDK_DIR/cmdline-tools/latest/"
+            rm -rf "$SDK_DIR/cmdline-tools/tmp" /tmp/cmdtools.zip
+            SDKMANAGER="$SDK_DIR/cmdline-tools/latest/bin/sdkmanager"
           fi
-          if [ -n "$SDKMANAGER" ] && [ -x "$SDKMANAGER" ]; then
-            ln -sf "$SDKMANAGER" "$SDK_DIR/tools/bin/sdkmanager"
-            (while true; do echo y; done) | "$SDKMANAGER" --sdk_root="$SDK_DIR" --licenses >/dev/null 2>&1 || true
-            (while true; do echo y; done) | "$SDKMANAGER" --sdk_root="$SDK_DIR" "platforms;android-33" "build-tools;33.0.2" >/dev/null 2>&1 || true
-          fi
+          ln -sf "$SDKMANAGER" "$SDK_DIR/tools/bin/sdkmanager"
+          printf 'y\n%.0s' {1..50} | "$SDKMANAGER" --sdk_root="$SDK_DIR" --licenses >/dev/null 2>&1 || true
+          printf 'y\n%.0s' {1..50} | "$SDKMANAGER" --sdk_root="$SDK_DIR" "platforms;android-33" "build-tools;33.0.2"
           export PATH="$SDK_DIR/build-tools/33.0.2:$SDK_DIR/tools/bin:$PATH"
           buildozer android debug
 
@@ -59,5 +54,6 @@ jobs:
         with:
           name: lcmg-repertoire-apk
           path: bin/*.apk
+
 
 
